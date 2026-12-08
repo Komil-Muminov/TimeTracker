@@ -32,8 +32,10 @@ async fn seeded(pool: PgPool) -> (TestApp, String, String, String) {
 async fn summary_aggregates_hours_per_employee(pool: PgPool) {
     let (app, admin, _, _) = seeded(pool).await;
 
-    let summary = app.get(&format!("/api/reports/summary?{PERIOD}"), &admin).await.json();
+    let report = app.get(&format!("/api/reports/summary?{PERIOD}"), &admin).await.json();
+    let summary = &report["items"];
 
+    assert_eq!(report["totals"], json!({ "employeesCount": 2, "totalSeconds": 3 * 3600 + 1800, "totalTasks": 3, "activeCount": 0, "maxDurationSeconds": 3 * 3600 }));
     assert_eq!(summary[0]["employeeName"], "Иван Петров");
     assert_eq!(summary[0]["totalDurationSeconds"], 3 * 3600);
     assert_eq!(summary[0]["completedTasksCount"], 2);
@@ -47,12 +49,12 @@ async fn summary_hides_inactive_without_hours(pool: PgPool) {
     app.patch(&format!("/api/employees/deactivate/{idle}"), &admin, json!({})).await;
     let empty_period = "startDate=2025-01-01T00:00:00Z&endDate=2025-01-31T23:59:59Z";
 
-    let summary = app.get(&format!("/api/reports/summary?{PERIOD}"), &admin).await.json();
+    let summary = app.get(&format!("/api/reports/summary?{PERIOD}"), &admin).await.json()["items"].clone();
     let names: Vec<&str> = summary.as_array().into_iter().flatten().filter_map(|row| row["employeeName"].as_str()).collect();
 
     assert!(!names.contains(&"Пётр Без Часов"));
     assert_eq!(names.len(), 2);
-    assert!(app.get(&format!("/api/reports/summary?{empty_period}"), &admin).await.json().as_array().is_some());
+    assert!(app.get(&format!("/api/reports/summary?{empty_period}"), &admin).await.json()["items"].as_array().is_some());
 }
 
 #[sqlx::test]
@@ -60,7 +62,7 @@ async fn inactive_employee_with_hours_stays_in_summary(pool: PgPool) {
     let (app, admin, ivan, _) = seeded(pool).await;
     app.patch(&format!("/api/employees/deactivate/{ivan}"), &admin, json!({})).await;
 
-    let summary = app.get(&format!("/api/reports/summary?{PERIOD}"), &admin).await.json();
+    let summary = app.get(&format!("/api/reports/summary?{PERIOD}"), &admin).await.json()["items"].clone();
 
     assert_eq!(summary[0]["employeeName"], "Иван Петров");
     assert_eq!(summary[0]["isActive"], false);
@@ -71,8 +73,8 @@ async fn daily_groups_by_day_in_requested_timezone(pool: PgPool) {
     let (app, admin, ivan, _) = seeded(pool).await;
     let filter = format!("{PERIOD}&employeeId={ivan}");
 
-    let utc = app.get(&format!("/api/reports/daily?{filter}"), &admin).await.json();
-    let dushanbe = app.get(&format!("/api/reports/daily?{filter}&timezone=Asia/Dushanbe"), &admin).await.json();
+    let utc = app.get(&format!("/api/reports/daily?{filter}"), &admin).await.json()["items"].clone();
+    let dushanbe = app.get(&format!("/api/reports/daily?{filter}&timezone=Asia/Dushanbe"), &admin).await.json()["items"].clone();
 
     assert_eq!(utc.as_array().map(Vec::len), Some(1));
     assert_eq!(utc[0]["day"], "2026-11-10");

@@ -3,7 +3,8 @@ import { Card, Segmented } from 'antd';
 import React from 'react';
 import { TQueryParams, formatDurationHuman } from '@/shared/lib';
 import { ExportButton } from '@/shared/ui';
-import { IReportTotals, ReportViewOptions, TReportView } from '../model';
+import { IReportTotals } from '@/entities/report';
+import { ReportViewOptions, TReportView } from '../model';
 
 interface IHeaderProps {
   view: TReportView;

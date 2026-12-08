@@ -1,2 +1,2 @@
+export { LazyAuditHistoryDrawer } from './lazy';
 export * from './model';
-export { AuditHistoryDrawer } from './ui';

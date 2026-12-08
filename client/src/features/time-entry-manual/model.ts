@@ -1,10 +1,10 @@
-import { IEmployee } from '@/entities/employee';
+import { IEmployeeOption } from '@/entities/employee';
 import { ICreateManualEntryDto } from '@/entities/time-entry';
 import type { Dayjs } from 'dayjs';
 
 export interface ITimeEntryManualProps {
   isOpen: boolean;
-  employees: IEmployee[];
+  employees: IEmployeeOption[];
   isSubmitting: boolean;
   onClose: () => void;
   onSubmit: (dto: ICreateManualEntryDto) => void;

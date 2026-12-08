@@ -3,17 +3,6 @@ import type { ColumnsType } from 'antd/es/table';
 import { IEmployeeReportSummary } from '@/entities/report';
 import { formatDurationHuman } from '@/shared/lib';
 import { If } from '@/shared/ui';
-import { IReportTotals } from './model';
-
-export const calculateTotals = (reports: IEmployeeReportSummary[]): IReportTotals =>
-  reports.reduce(
-    (acc, item) => ({
-      totalSeconds: acc.totalSeconds + item.totalDurationSeconds,
-      totalTasks: acc.totalTasks + item.completedTasksCount,
-      activeCount: acc.activeCount + (item.hasActiveTimer ? 1 : 0)
-    }),
-    { totalSeconds: 0, totalTasks: 0, activeCount: 0 }
-  );
 
 export const createReportColumns = (
   maxDuration: number
@@ -48,8 +37,6 @@ export const createReportColumns = (
     title: 'Общее рабочее время',
     dataIndex: 'totalDurationSeconds',
     key: 'totalDurationSeconds',
-    sorter: (a, b) => a.totalDurationSeconds - b.totalDurationSeconds,
-    defaultSortOrder: 'descend',
     render: (seconds: number) => (
       <span className="font-mono! font-bold! text-sky-700! text-sm!">
         {formatDurationHuman(seconds)}
@@ -76,7 +63,6 @@ export const createReportColumns = (
     dataIndex: 'completedTasksCount',
     key: 'completedTasksCount',
     align: 'center',
-    sorter: (a, b) => a.completedTasksCount - b.completedTasksCount,
     render: (count: number) => (
       <Tag color="cyan" className="font-semibold! text-xs!">
         {count}

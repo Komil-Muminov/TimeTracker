@@ -1,7 +1,7 @@
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
-use super::types::{Employee, NewEmployee};
+use super::super::types::{Employee, NewEmployee};
 
 pub async fn insert(executor: impl PgExecutor<'_>, new: &NewEmployee) -> sqlx::Result<Employee> {
     sqlx::query_as!(
@@ -34,39 +34,6 @@ pub async fn update(executor: impl PgExecutor<'_>, id: Uuid, changes: &NewEmploy
         changes.name,
         changes.position,
         changes.department,
-    )
-    .fetch_optional(executor)
-    .await
-}
-
-pub async fn find_all(executor: impl PgExecutor<'_>, include_inactive: bool) -> sqlx::Result<Vec<Employee>> {
-    sqlx::query_as!(
-        Employee,
-        r#"
-        SELECT e.id, e.name, e.position, e.department, u.login AS "login?",
-               (e.deactivated_at IS NULL) AS "is_active!", e.created_at
-        FROM employees e
-        LEFT JOIN users u ON u.employee_id = e.id
-        WHERE $1 OR e.deactivated_at IS NULL
-        ORDER BY (e.deactivated_at IS NOT NULL), e.created_at DESC
-        "#,
-        include_inactive,
-    )
-    .fetch_all(executor)
-    .await
-}
-
-pub async fn find_by_id(executor: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<Option<Employee>> {
-    sqlx::query_as!(
-        Employee,
-        r#"
-        SELECT e.id, e.name, e.position, e.department, u.login AS "login?",
-               (e.deactivated_at IS NULL) AS "is_active!", e.created_at
-        FROM employees e
-        LEFT JOIN users u ON u.employee_id = e.id
-        WHERE e.id = $1
-        "#,
-        id,
     )
     .fetch_optional(executor)
     .await

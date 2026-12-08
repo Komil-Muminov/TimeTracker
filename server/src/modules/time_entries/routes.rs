@@ -6,12 +6,13 @@ use axum::{Json, Router};
 use uuid::Uuid;
 
 use super::{queries, service};
-use super::types::{ManualEntryDto, StartTimerDto, TimeEntry, UpdateTimeEntryDto};
+use super::types::{ManualEntryDto, StartTimerDto, TimeEntry, TimeEntrySearchQuery, UpdateTimeEntryDto};
 use crate::error::AppResult;
 use crate::modules::auth::{CurrentUser, require_admin};
 use crate::shared::csv::CsvDocument;
 use crate::shared::extract::{AppJson, AppPath, AppQuery};
 use crate::shared::filter::PeriodFilterQuery;
+use crate::shared::pagination::Page;
 use crate::shared::types::SuccessResponse;
 use crate::state::AppState;
 
@@ -31,8 +32,8 @@ pub fn router() -> Router<AppState> {
 async fn search_entries(
     State(state): State<AppState>,
     user: CurrentUser,
-    AppQuery(query): AppQuery<PeriodFilterQuery>,
-) -> AppResult<Json<Vec<TimeEntry>>> {
+    AppQuery(query): AppQuery<TimeEntrySearchQuery>,
+) -> AppResult<Json<Page<TimeEntry>>> {
     Ok(Json(queries::search(&state.db, &user, query).await?))
 }
 

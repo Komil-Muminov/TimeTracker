@@ -3,14 +3,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use crate::error::{AppError, AppResult};
+use crate::error::AppResult;
 use crate::modules::auth::CurrentUser;
+use crate::shared::pagination::{PageQuery, Pagination};
+use crate::shared::search::search_pattern;
 use crate::shared::validation::{ensure_period, optional_datetime, optional_id};
 
-const DEFAULT_LIMIT: i64 = 100;
-const MAX_LIMIT: i64 = 500;
 const INVALID_ENTITY_ID_MESSAGE: &str = "Некорректный идентификатор объекта";
-const INVALID_LIMIT_MESSAGE: &str = "Лимит должен быть от 1 до 500";
 
 pub type Snapshot = Map<String, Value>;
 
@@ -94,7 +93,9 @@ pub struct AuditSearchQuery {
     #[serde(default)]
     pub end_date: Option<String>,
     #[serde(default)]
-    pub limit: Option<i64>,
+    pub q: Option<String>,
+    #[serde(flatten)]
+    pub page: PageQuery,
 }
 
 #[derive(Debug)]
@@ -103,21 +104,19 @@ pub struct AuditFilter {
     pub entity_id: Option<Uuid>,
     pub start_date: Option<DateTime<Utc>>,
     pub end_date: Option<DateTime<Utc>>,
-    pub limit: i64,
+    pub search: Option<String>,
+    pub pagination: Pagination,
 }
 
 impl AuditSearchQuery {
     pub fn validate(self) -> AppResult<AuditFilter> {
-        let limit = self.limit.unwrap_or(DEFAULT_LIMIT);
-        if !(1..=MAX_LIMIT).contains(&limit) {
-            return Err(AppError::validation(INVALID_LIMIT_MESSAGE));
-        }
         let filter = AuditFilter {
             entity_type: self.entity_type,
             entity_id: optional_id(self.entity_id, INVALID_ENTITY_ID_MESSAGE)?,
             start_date: optional_datetime(self.start_date)?,
             end_date: optional_datetime(self.end_date)?,
-            limit,
+            search: search_pattern(self.q)?,
+            pagination: self.page.validate()?,
         };
         ensure_period(filter.start_date, filter.end_date)?;
         Ok(filter)

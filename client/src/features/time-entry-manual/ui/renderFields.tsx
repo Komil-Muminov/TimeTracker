@@ -1,9 +1,9 @@
 import { DatePicker, Form, Input, Select } from 'antd';
 import React from 'react';
-import { IEmployee } from '@/entities/employee';
+import { IEmployeeOption } from '@/entities/employee';
 
 interface IProps {
-  employees: IEmployee[];
+  employees: IEmployeeOption[];
 }
 
 export const RenderManualFields: React.FC<IProps> = ({ employees }) => {

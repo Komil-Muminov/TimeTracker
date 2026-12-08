@@ -1,62 +1,112 @@
-import { Table } from 'antd';
-import React, { useCallback, useMemo, useState } from 'react';
-import { IEmployee } from '@/entities/employee';
-import { IDailyReportRow, IEmployeeReportSummary } from '@/entities/report';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { IEmployeeOption } from '@/entities/employee';
+import { IDailyReportRow, ISummaryReport, ITimelinePoint } from '@/entities/report';
 import { IPeriodFilterValue, PeriodFilter } from '@/features/period-filter';
-import { ReportDailyTable } from '@/features/report-daily-table';
-import { useGetQuery } from '@/shared/api';
+import { ChartKinds, LazyReportChart, TOP_EMPLOYEES_LIMIT } from '@/features/report-charts';
+import { IPage, useGetQuery } from '@/shared/api';
 import { ApiRoutes, CacheKeys } from '@/shared/config';
-import { EmptyState, If } from '@/shared/ui';
-import { calculateTotals, createReportColumns } from './lib';
-import { IReportsWidgetProps, ReportViews, TReportFilterState, TReportView } from './model';
+import { clampPage, INITIAL_PAGINATION, IPaginationState, toTablePagination } from '@/shared/lib';
+import { If } from '@/shared/ui';
+import { createReportColumns } from './lib';
+import { EMPTY_TOTALS, IReportsWidgetProps, ReportViews, TReportFilterState, TReportView } from './model';
+import { RenderReportsBody } from './ui/renderBody';
 import { RenderKpiGrid, RenderReportsHeader } from './ui/renderJSX';
 
 export const ReportsWidget: React.FC<IReportsWidgetProps> = ({ className = '' }) => {
   const [filter, setFilter] = useState<TReportFilterState>({});
   const [view, setView] = useState<TReportView>(ReportViews.SUMMARY);
+  const [pagination, setPagination] = useState<IPaginationState>(INITIAL_PAGINATION);
 
   const isDailyView = view === ReportViews.DAILY;
   const hasPeriod = Boolean(filter.startDate && filter.endDate);
 
   const params = useMemo(
-    () => ({ startDate: filter.startDate, endDate: filter.endDate, employeeId: filter.employeeId }),
+    () => ({ startDate: filter.startDate, endDate: filter.endDate, employeeId: filter.employeeId, q: filter.q }),
     [filter]
   );
+  const pageParams = useMemo(() => ({ ...params, ...pagination }), [params, pagination]);
 
-  const { data: employees = [] } = useGetQuery<IEmployee[]>({
-    key: CacheKeys.EMPLOYEES,
-    url: ApiRoutes.EMPLOYEES_SEARCH,
+  const { data: employees = [] } = useGetQuery<IEmployeeOption[]>({
+    key: CacheKeys.EMPLOYEE_OPTIONS,
+    url: ApiRoutes.EMPLOYEES_OPTIONS,
     params: { includeInactive: true }
   });
 
-  const { data: reports = [], isLoading } = useGetQuery<IEmployeeReportSummary[]>({
+  const { data: summary, isLoading, isFetching } = useGetQuery<ISummaryReport>({
     key: CacheKeys.REPORTS_SUMMARY,
     url: ApiRoutes.REPORTS_SUMMARY,
-    params
+    params: pageParams,
+    options: { placeholderData: (previous) => previous }
   });
 
-  const { data: dailyRows = [], isLoading: isDailyLoading } = useGetQuery<IDailyReportRow[]>({
+  const { data: topSummary, isLoading: isTopLoading } = useGetQuery<ISummaryReport>({
+    key: CacheKeys.REPORTS_SUMMARY,
+    url: ApiRoutes.REPORTS_SUMMARY,
+    params: { ...params, page: 1, pageSize: TOP_EMPLOYEES_LIMIT },
+    enabled: !isDailyView
+  });
+
+  const { data: dailyPage, isLoading: isDailyLoading, isFetching: isDailyFetching } = useGetQuery<IPage<IDailyReportRow>>({
     key: CacheKeys.REPORTS_DAILY,
     url: ApiRoutes.REPORTS_DAILY,
+    params: pageParams,
+    enabled: isDailyView && hasPeriod,
+    options: { placeholderData: (previous) => previous }
+  });
+
+  const { data: timeline = [], isLoading: isTimelineLoading } = useGetQuery<ITimelinePoint[]>({
+    key: CacheKeys.REPORTS_TIMELINE,
+    url: ApiRoutes.REPORTS_TIMELINE,
     params,
     enabled: isDailyView && hasPeriod
   });
 
-  const totals = useMemo(() => calculateTotals(reports), [reports]);
+  const reports = summary?.items ?? [];
+  const totals = summary?.totals ?? EMPTY_TOTALS;
+  const dailyRows = dailyPage?.items ?? [];
+  const activeTotal = (isDailyView ? dailyPage?.total : summary?.total) ?? 0;
 
-  const maxDuration = useMemo(() => Math.max(...reports.map((r) => r.totalDurationSeconds), 0), [reports]);
+  useEffect(() => {
+    setPagination((current) => clampPage(current, isDailyView ? dailyPage?.total : summary?.total));
+  }, [isDailyView, dailyPage?.total, summary?.total]);
 
-  const columns = useMemo(() => createReportColumns(maxDuration), [maxDuration]);
+  const columns = useMemo(() => createReportColumns(totals.maxDurationSeconds), [totals.maxDurationSeconds]);
 
-  const handleFilterChange = useCallback((value: IPeriodFilterValue) => setFilter(value), []);
+  const resetPage = useCallback(() => setPagination((current) => ({ ...current, page: 1 })), []);
 
-  const handleResetFilter = useCallback(() => setFilter({}), []);
+  const handleFilterChange = useCallback(
+    (value: IPeriodFilterValue) => {
+      setFilter((current) => ({ ...value, q: current.q }));
+      resetPage();
+    },
+    [resetPage]
+  );
 
-  const handleViewChange = useCallback((value: TReportView) => setView(value), []);
+  const handleSearch = useCallback(
+    (q: string) => {
+      setFilter((current) => ({ ...current, q }));
+      resetPage();
+    },
+    [resetPage]
+  );
+
+  const handleResetFilter = useCallback(() => {
+    setFilter({});
+    resetPage();
+  }, [resetPage]);
+
+  const handleViewChange = useCallback(
+    (value: TReportView) => {
+      setView(value);
+      resetPage();
+    },
+    [resetPage]
+  );
 
   const isReportEmpty = !isLoading && (reports.length === 0 || totals.totalSeconds === 0);
   const isDailyEmpty = !isDailyLoading && dailyRows.length === 0;
   const isExportDisabled = isDailyView ? !hasPeriod || isDailyEmpty : isReportEmpty;
+  const tablePagination = toTablePagination(pagination, activeTotal, setPagination);
 
   return (
     <div className={`reports-widget__container flex! flex-col! gap-6! ${className}`}>
@@ -72,40 +122,30 @@ export const ReportsWidget: React.FC<IReportsWidgetProps> = ({ className = '' })
 
       <RenderKpiGrid totals={totals} />
 
-      <div className="reports-widget__table-box bg-white! rounded-2xl! border! border-slate-200/80! shadow-xs! overflow-hidden!">
-        <If condition={!isDailyView && isReportEmpty}>
-          <EmptyState
-            title="Пустой отчёт"
-            description="За выбранный период времени нет данных об отработанных часах. Попробуйте выбрать другой диапазон дат или сбросить фильтр."
-          />
-        </If>
+      <If condition={!isDailyView || hasPeriod}>
+        <LazyReportChart
+          kind={isDailyView ? ChartKinds.TIMELINE : ChartKinds.TOP_EMPLOYEES}
+          timeline={timeline}
+          topEmployees={topSummary?.items ?? []}
+          isLoading={isDailyView ? isTimelineLoading : isTopLoading}
+        />
+      </If>
 
-        <If condition={!isDailyView && !isReportEmpty}>
-          <Table
-            dataSource={reports}
-            columns={columns}
-            rowKey="employeeId"
-            loading={isLoading}
-            pagination={false}
-            scroll={{ x: 700 }}
-          />
-        </If>
-
-        <If condition={isDailyView && !hasPeriod}>
-          <EmptyState
-            title="Выберите период"
-            description="Детализация по дням строится для конкретного диапазона дат — укажите начало и конец периода в фильтре."
-          />
-        </If>
-
-        <If condition={isDailyView && hasPeriod && isDailyEmpty}>
-          <EmptyState title="Нет данных по дням" description="За выбранный период нет завершённых записей времени." />
-        </If>
-
-        <If condition={isDailyView && hasPeriod && !isDailyEmpty}>
-          <ReportDailyTable rows={dailyRows} isLoading={isDailyLoading} />
-        </If>
-      </div>
+      <RenderReportsBody
+        isDailyView={isDailyView}
+        hasPeriod={hasPeriod}
+        search={filter.q ?? ''}
+        reports={reports}
+        columns={columns}
+        isReportLoading={isLoading || isFetching}
+        isReportEmpty={isReportEmpty}
+        reportPagination={tablePagination}
+        dailyRows={dailyRows}
+        isDailyLoading={isDailyLoading || isDailyFetching}
+        isDailyEmpty={isDailyEmpty}
+        dailyPagination={tablePagination}
+        onSearch={handleSearch}
+      />
     </div>
   );
 };

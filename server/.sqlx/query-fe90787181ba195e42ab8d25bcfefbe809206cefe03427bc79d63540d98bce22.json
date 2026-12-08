@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT a.id, a.entity_type AS \"entity_type: AuditEntity\", a.entity_id, a.entity_label,\n               a.action AS \"action: AuditAction\", a.actor_login, a.changes, a.created_at\n        FROM audit_log a\n        WHERE ($1::audit_entity IS NULL OR a.entity_type = $1)\n          AND ($2::uuid IS NULL OR a.entity_id = $2)\n          AND ($3::timestamptz IS NULL OR a.created_at >= $3)\n          AND ($4::timestamptz IS NULL OR a.created_at <= $4)\n        ORDER BY a.created_at DESC, a.id DESC\n        LIMIT $5\n        ",
+  "query": "\n        SELECT a.id, a.entity_type AS \"entity_type: AuditEntity\", a.entity_id, a.entity_label,\n               a.action AS \"action: AuditAction\", a.actor_login, a.changes, a.created_at\n        FROM audit_log a\n        WHERE ($1::audit_entity IS NULL OR a.entity_type = $1)\n          AND ($2::uuid IS NULL OR a.entity_id = $2)\n          AND ($3::timestamptz IS NULL OR a.created_at >= $3)\n          AND ($4::timestamptz IS NULL OR a.created_at <= $4)\n          AND ($7::text IS NULL OR a.entity_label ILIKE $7 OR a.actor_login ILIKE $7)\n        ORDER BY a.created_at DESC, a.id DESC\n        LIMIT $5 OFFSET $6\n        ",
   "describe": {
     "columns": [
       {
@@ -134,7 +134,9 @@
         "Uuid",
         "Timestamptz",
         "Timestamptz",
-        "Int8"
+        "Int8",
+        "Int8",
+        "Text"
       ]
     },
     "nullable": [
@@ -148,5 +150,5 @@
       false
     ]
   },
-  "hash": "72f3b109afff239ecb951d704461081e1d0c291eec3cdc79013914078cf1739b"
+  "hash": "fe90787181ba195e42ab8d25bcfefbe809206cefe03427bc79d63540d98bce22"
 }

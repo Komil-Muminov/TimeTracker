@@ -5,6 +5,7 @@ use super::db;
 use super::diff::{diff, has_changes};
 use super::types::{Actor, AuditAction, AuditRecord, AuditSearchQuery, Auditable, NewAuditRecord};
 use crate::error::AppResult;
+use crate::shared::pagination::Page;
 
 const SECRET_MARKER: &str = "изменён";
 
@@ -40,7 +41,9 @@ pub async fn record<T: Auditable>(
     Ok(db::insert(executor, actor, &record).await?)
 }
 
-pub async fn search(pool: &PgPool, query: AuditSearchQuery) -> AppResult<Vec<AuditRecord>> {
+pub async fn search(pool: &PgPool, query: AuditSearchQuery) -> AppResult<Page<AuditRecord>> {
     let filter = query.validate()?;
-    Ok(db::search(pool, &filter).await?)
+    let items = db::search(pool, &filter).await?;
+    let total = db::count(pool, &filter).await?;
+    Ok(filter.pagination.into_page(items, total))
 }

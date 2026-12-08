@@ -1,16 +1,19 @@
+import { IReportTotals } from '@/entities/report';
 import { IPeriodFilterValue } from '@/features/period-filter';
 
 export interface IReportsWidgetProps {
   className?: string;
 }
 
-export type TReportFilterState = IPeriodFilterValue;
+export type TReportFilterState = IPeriodFilterValue & { q?: string };
 
-export interface IReportTotals {
-  totalSeconds: number;
-  totalTasks: number;
-  activeCount: number;
-}
+export const EMPTY_TOTALS: IReportTotals = {
+  employeesCount: 0,
+  totalSeconds: 0,
+  totalTasks: 0,
+  activeCount: 0,
+  maxDurationSeconds: 0
+};
 
 export const ReportViews = {
   SUMMARY: 'summary',

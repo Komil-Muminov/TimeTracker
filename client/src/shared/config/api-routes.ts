@@ -5,6 +5,7 @@ export const ApiRoutes = {
   AUTH_UPDATE_PASSWORD: '/api/auth/update-password',
 
   EMPLOYEES_SEARCH: '/api/employees/search',
+  EMPLOYEES_OPTIONS: '/api/employees/options',
   EMPLOYEES_CREATE: '/api/employees/create',
   EMPLOYEES_UPDATE: (id: string) => `/api/employees/update/${id}`,
   EMPLOYEES_DEACTIVATE: (id: string) => `/api/employees/deactivate/${id}`,
@@ -21,6 +22,7 @@ export const ApiRoutes = {
 
   REPORTS_SUMMARY: '/api/reports/summary',
   REPORTS_DAILY: '/api/reports/daily',
+  REPORTS_TIMELINE: '/api/reports/timeline',
   REPORTS_EXPORT_SUMMARY: '/api/reports/export-summary',
   REPORTS_EXPORT_DAILY: '/api/reports/export-daily',
 

@@ -32,15 +32,39 @@ pub async fn search(executor: impl PgExecutor<'_>, filter: &AuditFilter) -> sqlx
           AND ($2::uuid IS NULL OR a.entity_id = $2)
           AND ($3::timestamptz IS NULL OR a.created_at >= $3)
           AND ($4::timestamptz IS NULL OR a.created_at <= $4)
+          AND ($7::text IS NULL OR a.entity_label ILIKE $7 OR a.actor_login ILIKE $7)
         ORDER BY a.created_at DESC, a.id DESC
-        LIMIT $5
+        LIMIT $5 OFFSET $6
         "#,
         filter.entity_type as Option<AuditEntity>,
         filter.entity_id,
         filter.start_date,
         filter.end_date,
-        filter.limit,
+        filter.pagination.limit(),
+        filter.pagination.offset(),
+        filter.search,
     )
     .fetch_all(executor)
+    .await
+}
+
+pub async fn count(executor: impl PgExecutor<'_>, filter: &AuditFilter) -> sqlx::Result<i64> {
+    sqlx::query_scalar!(
+        r#"
+        SELECT COUNT(*) AS "total!"
+        FROM audit_log a
+        WHERE ($1::audit_entity IS NULL OR a.entity_type = $1)
+          AND ($2::uuid IS NULL OR a.entity_id = $2)
+          AND ($3::timestamptz IS NULL OR a.created_at >= $3)
+          AND ($4::timestamptz IS NULL OR a.created_at <= $4)
+          AND ($5::text IS NULL OR a.entity_label ILIKE $5 OR a.actor_login ILIKE $5)
+        "#,
+        filter.entity_type as Option<AuditEntity>,
+        filter.entity_id,
+        filter.start_date,
+        filter.end_date,
+        filter.search,
+    )
+    .fetch_one(executor)
     .await
 }

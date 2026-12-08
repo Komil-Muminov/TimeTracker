@@ -1,15 +1,15 @@
-use chrono_tz::Tz;
 use sqlx::{PgExecutor, PgPool};
 use uuid::Uuid;
 
 use super::db;
 use super::export::entries_csv;
-use super::types::TimeEntry;
+use super::types::{TimeEntry, TimeEntrySearchQuery};
 use crate::error::{AppError, AppResult};
 use crate::modules::auth::CurrentUser;
 use crate::modules::employees::{self, Employee};
 use crate::shared::csv::CsvDocument;
-use crate::shared::filter::PeriodFilterQuery;
+use crate::shared::filter::{PeriodFilter, PeriodFilterQuery};
+use crate::shared::pagination::Page;
 
 const EMPLOYEE_NOT_FOUND_MESSAGE: &str = "Указанный сотрудник не существует";
 const EMPLOYEE_INACTIVE_MESSAGE: &str = "Сотрудник деактивирован";
@@ -22,13 +22,18 @@ pub async fn active(pool: &PgPool, user: &CurrentUser) -> AppResult<Vec<TimeEntr
     }
 }
 
-pub async fn search(pool: &PgPool, user: &CurrentUser, query: PeriodFilterQuery) -> AppResult<Vec<TimeEntry>> {
-    scoped_search(pool, user, query).await.map(|(entries, _)| entries)
+pub async fn search(pool: &PgPool, user: &CurrentUser, query: TimeEntrySearchQuery) -> AppResult<Page<TimeEntry>> {
+    let pagination = query.page.validate()?;
+    let filter = scoped_filter(user, query.period)?;
+    let items = db::search(pool, &filter, Some(pagination)).await?;
+    let total = db::count(pool, &filter).await?;
+    Ok(pagination.into_page(items, total))
 }
 
 pub async fn export(pool: &PgPool, user: &CurrentUser, query: PeriodFilterQuery) -> AppResult<CsvDocument> {
-    let (entries, timezone) = scoped_search(pool, user, query).await?;
-    Ok(entries_csv(&entries, timezone))
+    let filter = scoped_filter(user, query)?;
+    let entries = db::search(pool, &filter, None).await?;
+    Ok(entries_csv(&entries, filter.timezone))
 }
 
 pub async fn get_entry(executor: impl PgExecutor<'_>, id: Uuid) -> AppResult<TimeEntry> {
@@ -47,13 +52,8 @@ pub async fn active_employee(pool: &PgPool, id: Uuid) -> AppResult<Employee> {
     }
 }
 
-async fn scoped_search(
-    pool: &PgPool,
-    user: &CurrentUser,
-    query: PeriodFilterQuery,
-) -> AppResult<(Vec<TimeEntry>, Tz)> {
+fn scoped_filter(user: &CurrentUser, query: PeriodFilterQuery) -> AppResult<PeriodFilter> {
     let mut filter = query.validate()?;
     filter.employee_id = user.scoped_employee(filter.employee_id)?;
-    let entries = db::search(pool, &filter).await?;
-    Ok((entries, filter.timezone))
+    Ok(filter)
 }

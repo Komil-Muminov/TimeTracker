@@ -1,6 +1,6 @@
 import { App } from "antd";
 import React, { useCallback, useMemo } from "react";
-import { IEmployee } from "@/entities/employee";
+import { IEmployeeOption } from "@/entities/employee";
 import { IStartTimerDto, ITimeEntry } from "@/entities/time-entry";
 import { TimerActiveCard } from "@/features/timer-active-card";
 import { TimerLaunchForm } from "@/features/timer-launch";
@@ -14,9 +14,9 @@ export const TimerSectionWidget: React.FC<ITimerSectionProps> = ({
 }) => {
 	const { message } = App.useApp();
 
-	const { data: employees = [] } = useGetQuery<IEmployee[]>({
-		key: CacheKeys.EMPLOYEES,
-		url: ApiRoutes.EMPLOYEES_SEARCH,
+	const { data: employees = [] } = useGetQuery<IEmployeeOption[]>({
+		key: CacheKeys.EMPLOYEE_OPTIONS,
+		url: ApiRoutes.EMPLOYEES_OPTIONS,
 	});
 
 	const { data: activeTimers = [] } = useGetQuery<ITimeEntry[]>({
@@ -36,6 +36,7 @@ export const TimerSectionWidget: React.FC<ITimerSectionProps> = ({
 			CacheKeys.TIME_ENTRIES,
 			CacheKeys.REPORTS_SUMMARY,
 			CacheKeys.REPORTS_DAILY,
+			CacheKeys.REPORTS_TIMELINE,
 			CacheKeys.AUDIT,
 		],
 		onSuccess: () => {
@@ -57,6 +58,7 @@ export const TimerSectionWidget: React.FC<ITimerSectionProps> = ({
 			CacheKeys.TIME_ENTRIES,
 			CacheKeys.REPORTS_SUMMARY,
 			CacheKeys.REPORTS_DAILY,
+			CacheKeys.REPORTS_TIMELINE,
 			CacheKeys.AUDIT,
 		],
 		onSuccess: (data) => {

@@ -1,10 +1,10 @@
 import { Alert, Form, Input, Select } from 'antd';
 import React from 'react';
-import { IEmployee } from '@/entities/employee';
+import { IEmployeeOption } from '@/entities/employee';
 import { If } from '@/shared/ui';
 
 interface IProps {
-  employees: IEmployee[];
+  employees: IEmployeeOption[];
   activeEmployeeIds: string[];
   selectedEmployeeId?: string;
 }

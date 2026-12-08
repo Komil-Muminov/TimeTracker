@@ -138,7 +138,7 @@ async fn employee_search_is_scoped_to_himself(pool: PgPool) {
     app.post(uri, &admin, manual(&colleague_id, clock.ago(60), clock.ago(30))).await;
     let employee = app.employee_cookie("ivan").await;
 
-    let own = app.get("/api/time-entries/search", &employee).await.json();
+    let own = app.get("/api/time-entries/search", &employee).await.json()["items"].clone();
     let foreign = app.get(&format!("/api/time-entries/search?employeeId={colleague_id}"), &employee).await;
 
     assert_eq!(own.as_array().map(Vec::len), Some(1));

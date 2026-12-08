@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,\n               t.end_time, t.duration_seconds, t.status AS \"status: TimeEntryStatus\", t.created_at,\n               t.auto_stopped\n        FROM time_entries t\n        JOIN employees e ON e.id = t.employee_id\n        WHERE ($1::uuid IS NULL OR t.employee_id = $1)\n          AND ($2::timestamptz IS NULL OR t.start_time >= $2)\n          AND ($3::timestamptz IS NULL OR t.start_time <= $3)\n        ORDER BY t.start_time DESC\n        ",
+  "query": "\n        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,\n               t.end_time, t.duration_seconds, t.status AS \"status: TimeEntryStatus\", t.created_at,\n               t.auto_stopped\n        FROM time_entries t\n        JOIN employees e ON e.id = t.employee_id\n        WHERE ($1::uuid IS NULL OR t.employee_id = $1)\n          AND ($2::timestamptz IS NULL OR t.start_time >= $2)\n          AND ($3::timestamptz IS NULL OR t.start_time <= $3)\n          AND ($6::text IS NULL OR t.task_description ILIKE $6 OR e.name ILIKE $6)\n        ORDER BY t.start_time DESC, t.id DESC\n        LIMIT $4 OFFSET $5\n        ",
   "describe": {
     "columns": [
       {
@@ -128,7 +128,10 @@
       "Left": [
         "Uuid",
         "Timestamptz",
-        "Timestamptz"
+        "Timestamptz",
+        "Int8",
+        "Int8",
+        "Text"
       ]
     },
     "nullable": [
@@ -144,5 +147,5 @@
       false
     ]
   },
-  "hash": "f5ae4cee6faa550a991ceb6733672cfb2b17afc436f9cf0c8f15d7a26baaf8fc"
+  "hash": "7ef674b76a5ab9ef651b780e6422f16517e9559be7d25a9c1a061d5fa62405af"
 }

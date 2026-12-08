@@ -136,7 +136,7 @@ async fn stale_timers_are_auto_stopped_at_limit(pool: PgPool) {
     .expect("забытый таймер вставлен");
 
     let stopped = run_auto_stop(&pool, MAX_TIMER_HOURS).await.expect("автостоп выполнен");
-    let entries = app.get(&format!("/api/time-entries/search?employeeId={id}"), &admin).await.json();
+    let entries = app.get(&format!("/api/time-entries/search?employeeId={id}"), &admin).await.json()["items"].clone();
 
     assert_eq!(stopped, 1);
     assert_eq!(entries[0]["autoStopped"], true);

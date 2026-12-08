@@ -17,7 +17,6 @@ export const dailyReportColumns: ColumnsType<IDailyReportRow> = [
     title: 'Дата',
     dataIndex: 'day',
     key: 'day',
-    sorter: (a, b) => a.day.localeCompare(b.day),
     render: (day: string) => <span className="font-medium! text-slate-700! capitalize!">{formatReportDay(day)}</span>
   },
   {
@@ -30,7 +29,6 @@ export const dailyReportColumns: ColumnsType<IDailyReportRow> = [
     title: 'Отработано',
     dataIndex: 'totalDurationSeconds',
     key: 'totalDurationSeconds',
-    sorter: (a, b) => a.totalDurationSeconds - b.totalDurationSeconds,
     render: (seconds: number) => (
       <span className="font-mono! font-bold! text-sky-700! text-sm!">{formatDurationHuman(seconds)}</span>
     )

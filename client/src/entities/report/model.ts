@@ -17,6 +17,28 @@ export interface IDailyReportRow {
   entriesCount: number;
 }
 
+export interface IReportTotals {
+  employeesCount: number;
+  totalSeconds: number;
+  totalTasks: number;
+  activeCount: number;
+  maxDurationSeconds: number;
+}
+
+export interface ISummaryReport {
+  items: IEmployeeReportSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totals: IReportTotals;
+}
+
+export interface ITimelinePoint {
+  day: string;
+  totalDurationSeconds: number;
+  entriesCount: number;
+}
+
 export interface IReportFilter {
   startDate?: string;
   endDate?: string;

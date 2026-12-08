@@ -6,11 +6,12 @@ use axum::{Json, Router};
 use uuid::Uuid;
 
 use super::service;
-use super::types::{Employee, EmployeeDto, EmployeeSearchQuery};
+use super::types::{Employee, EmployeeDto, EmployeeOption, EmployeeOptionsQuery, EmployeeSearchQuery};
 use crate::error::AppResult;
 use crate::modules::audit::Actor;
 use crate::modules::auth::{CurrentUser, require_admin};
 use crate::shared::extract::{AppJson, AppPath, AppQuery};
+use crate::shared::pagination::Page;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -21,14 +22,23 @@ pub fn router() -> Router<AppState> {
         .route("/activate/{id}", patch(activate_employee))
         .route_layer(from_fn(require_admin))
         .route("/search", get(search_employees))
+        .route("/options", get(employee_options))
 }
 
 async fn search_employees(
     State(state): State<AppState>,
     user: CurrentUser,
     AppQuery(query): AppQuery<EmployeeSearchQuery>,
-) -> AppResult<Json<Vec<Employee>>> {
+) -> AppResult<Json<Page<Employee>>> {
     Ok(Json(service::search(&state.db, &user, query).await?))
+}
+
+async fn employee_options(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    AppQuery(query): AppQuery<EmployeeOptionsQuery>,
+) -> AppResult<Json<Vec<EmployeeOption>>> {
+    Ok(Json(service::options(&state.db, &user, query).await?))
 }
 
 async fn create_employee(

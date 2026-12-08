@@ -1,25 +1,24 @@
-import { UserAddOutlined } from '@ant-design/icons';
-import { App, Button, Spin } from 'antd';
-import React, { Suspense, useCallback, useState } from 'react';
+import { App } from 'antd';
+import React, { useCallback, useEffect, useState } from 'react';
 import { AuditEntities, IAuditRecord, IAuditTarget } from '@/entities/audit';
 import { ICreateEmployeeDto, IEmployee, IUpdateEmployeeDto } from '@/entities/employee';
 import { EmployeeFormModal, IEmployeeFormValues } from '@/features/employee-form';
-import { useGetQuery, useMutationQuery } from '@/shared/api';
+import { LazyAuditHistoryDrawer } from '@/features/audit-history-drawer';
+import { IPage, useGetQuery, useMutationQuery } from '@/shared/api';
 import { ApiRoutes, CacheKeys } from '@/shared/config';
-import { EmptyState, If } from '@/shared/ui';
+import { clampPage, INITIAL_PAGINATION, IPaginationState, MAX_PAGE_SIZE } from '@/shared/lib';
 import { toCreateEmployeeDto, toUpdateEmployeeDto } from './lib';
 import {
+  CREATE_CACHE_KEYS,
   EmployeeVisibility,
   IEmployeeManagementProps,
   STATUS_CACHE_KEYS,
   TEmployeeVisibility,
-  TUpdateEmployeeVariables
+  TUpdateEmployeeVariables,
+  UPDATE_CACHE_KEYS
 } from './model';
-import { RenderEmployeesGrid, RenderEmployeesHeader } from './ui/renderJSX';
-
-const AuditHistoryDrawer = React.lazy(() =>
-  import('@/features/audit-history-drawer').then((module) => ({ default: module.AuditHistoryDrawer }))
-);
+import { RenderEmployeesBody } from './ui/renderBody';
+import { RenderEmployeesHeader } from './ui/renderJSX';
 
 export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ className = '' }) => {
   const { message } = App.useApp();
@@ -27,24 +26,39 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
   const [editingEmployee, setEditingEmployee] = useState<IEmployee | null>(null);
   const [historyTarget, setHistoryTarget] = useState<IAuditTarget | null>(null);
   const [visibility, setVisibility] = useState<TEmployeeVisibility>(EmployeeVisibility.ACTIVE);
+  const [search, setSearch] = useState('');
+  const [pagination, setPagination] = useState<IPaginationState>(INITIAL_PAGINATION);
 
-  const { data: employees = [], isLoading } = useGetQuery<IEmployee[]>({
+  const { data: employeesPage, isLoading, isFetching } = useGetQuery<IPage<IEmployee>>({
     key: CacheKeys.EMPLOYEES,
     url: ApiRoutes.EMPLOYEES_SEARCH,
-    params: { includeInactive: visibility === EmployeeVisibility.ALL }
+    params: {
+      includeInactive: visibility === EmployeeVisibility.ALL,
+      q: search,
+      page: pagination.page,
+      pageSize: pagination.pageSize
+    },
+    options: { placeholderData: (previous) => previous }
   });
 
-  const { data: history = [], isLoading: isHistoryLoading } = useGetQuery<IAuditRecord[]>({
+  const employees = employeesPage?.items ?? [];
+  const total = employeesPage?.total ?? 0;
+
+  useEffect(() => {
+    setPagination((current) => clampPage(current, employeesPage?.total));
+  }, [employeesPage?.total]);
+
+  const { data: history, isLoading: isHistoryLoading } = useGetQuery<IPage<IAuditRecord>>({
     key: CacheKeys.AUDIT,
     url: ApiRoutes.AUDIT_SEARCH,
-    params: { entityType: historyTarget?.entityType, entityId: historyTarget?.entityId },
+    params: { entityType: historyTarget?.entityType, entityId: historyTarget?.entityId, pageSize: MAX_PAGE_SIZE },
     enabled: Boolean(historyTarget)
   });
 
   const { mutate: createEmployee, isPending: isCreating } = useMutationQuery<IEmployee, ICreateEmployeeDto>({
     url: ApiRoutes.EMPLOYEES_CREATE,
     method: 'POST',
-    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY, CacheKeys.AUDIT],
+    invalidateKeys: CREATE_CACHE_KEYS,
     onSuccess: (data) => {
       message.success(`Сотрудник ${data.name} успешно добавлен!`);
       setIsModalOpen(false);
@@ -55,7 +69,7 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
   const { mutate: updateEmployee, isPending: isUpdating } = useMutationQuery<IEmployee, TUpdateEmployeeVariables>({
     url: ({ id }) => ApiRoutes.EMPLOYEES_UPDATE(id),
     method: 'PATCH',
-    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY, CacheKeys.AUDIT],
+    invalidateKeys: UPDATE_CACHE_KEYS,
     onSuccess: (data) => {
       message.success(`Данные сотрудника ${data.name} сохранены`);
       setIsModalOpen(false);
@@ -105,7 +119,21 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
 
   const handleActivate = useCallback((id: string) => activateEmployee(id), [activateEmployee]);
 
-  const handleVisibilityChange = useCallback((value: TEmployeeVisibility) => setVisibility(value), []);
+  const handleVisibilityChange = useCallback((value: TEmployeeVisibility) => {
+    setVisibility(value);
+    setPagination((current) => ({ ...current, page: 1 }));
+  }, []);
+
+  const handleSearch = useCallback((value: string) => {
+    setSearch(value);
+    setPagination((current) => ({ ...current, page: 1 }));
+  }, []);
+
+  const handlePageChange = useCallback(
+    (page: number, pageSize: number) =>
+      setPagination((current) => ({ page: pageSize === current.pageSize ? page : 1, pageSize })),
+    []
+  );
 
   const handleSubmit = useCallback(
     (values: IEmployeeFormValues) => {
@@ -122,39 +150,26 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
   return (
     <div className={`employee-management__container flex! flex-col! gap-6! ${className}`}>
       <RenderEmployeesHeader
-        count={employees.length}
+        count={total}
         visibility={visibility}
         onVisibilityChange={handleVisibilityChange}
         onAdd={handleOpenCreate}
       />
 
-      <If condition={isLoading}>
-        <div className="employee-management__loader flex! justify-center! py-16!">
-          <Spin size="large" />
-        </div>
-      </If>
-
-      <If condition={!isLoading && employees.length === 0}>
-        <EmptyState
-          title="Сотрудников пока нет"
-          description="Добавьте первого сотрудника, чтобы начать отслеживание рабочего времени"
-          action={
-            <Button type="primary" icon={<UserAddOutlined />} onClick={handleOpenCreate} className="bg-sky-600! mt-3!">
-              Добавить первого сотрудника
-            </Button>
-          }
-        />
-      </If>
-
-      <If condition={!isLoading && employees.length > 0}>
-        <RenderEmployeesGrid
-          employees={employees}
-          onEdit={handleOpenEdit}
-          onHistory={handleHistory}
-          onDeactivate={handleDeactivate}
-          onActivate={handleActivate}
-        />
-      </If>
+      <RenderEmployeesBody
+        employees={employees}
+        total={total}
+        isLoading={isLoading || isFetching}
+        search={search}
+        pagination={pagination}
+        onSearch={handleSearch}
+        onPageChange={handlePageChange}
+        onAdd={handleOpenCreate}
+        onEdit={handleOpenEdit}
+        onHistory={handleHistory}
+        onDeactivate={handleDeactivate}
+        onActivate={handleActivate}
+      />
 
       <EmployeeFormModal
         isOpen={isModalOpen}
@@ -164,16 +179,12 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
         onSubmit={handleSubmit}
       />
 
-      <If condition={historyTarget}>
-        <Suspense>
-          <AuditHistoryDrawer
-            target={historyTarget}
-            records={history}
-            isLoading={isHistoryLoading}
-            onClose={handleCloseHistory}
-          />
-        </Suspense>
-      </If>
+      <LazyAuditHistoryDrawer
+        target={historyTarget}
+        records={history?.items ?? []}
+        isLoading={isHistoryLoading}
+        onClose={handleCloseHistory}
+      />
     </div>
   );
 };

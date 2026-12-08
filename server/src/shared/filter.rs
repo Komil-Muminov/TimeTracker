@@ -4,6 +4,7 @@ use serde::Deserialize;
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
+use crate::shared::search::search_pattern;
 use crate::shared::validation::{ensure_period, optional_datetime, optional_id};
 
 const INVALID_EMPLOYEE_ID_MESSAGE: &str = "Некорректный идентификатор сотрудника";
@@ -20,14 +21,17 @@ pub struct PeriodFilterQuery {
     pub end_date: Option<String>,
     #[serde(default)]
     pub timezone: Option<String>,
+    #[serde(default)]
+    pub q: Option<String>,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct PeriodFilter {
     pub employee_id: Option<Uuid>,
     pub start_date: Option<DateTime<Utc>>,
     pub end_date: Option<DateTime<Utc>>,
     pub timezone: Tz,
+    pub search: Option<String>,
 }
 
 impl PeriodFilterQuery {
@@ -37,6 +41,7 @@ impl PeriodFilterQuery {
             start_date: optional_datetime(self.start_date)?,
             end_date: optional_datetime(self.end_date)?,
             timezone: parse_timezone(self.timezone)?,
+            search: search_pattern(self.q)?,
         };
         ensure_period(filter.start_date, filter.end_date)?;
         Ok(filter)

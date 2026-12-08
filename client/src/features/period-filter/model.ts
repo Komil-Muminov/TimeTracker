@@ -1,4 +1,4 @@
-import { IEmployee } from '@/entities/employee';
+import { IEmployeeOption } from '@/entities/employee';
 
 export interface IPeriodFilterValue {
   employeeId?: string;
@@ -7,7 +7,7 @@ export interface IPeriodFilterValue {
 }
 
 export interface IPeriodFilterProps {
-  employees: IEmployee[];
+  employees: IEmployeeOption[];
   value: IPeriodFilterValue;
   onChange: (newValue: IPeriodFilterValue) => void;
   onReset: () => void;

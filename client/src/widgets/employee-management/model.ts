@@ -21,9 +21,22 @@ export const EmployeeVisibilityOptions = [
 
 export const STATUS_CACHE_KEYS = [
   CacheKeys.EMPLOYEES,
+  CacheKeys.EMPLOYEE_OPTIONS,
   CacheKeys.ACTIVE_TIMERS,
   CacheKeys.TIME_ENTRIES,
   CacheKeys.REPORTS_SUMMARY,
   CacheKeys.REPORTS_DAILY,
+  CacheKeys.REPORTS_TIMELINE,
   CacheKeys.AUDIT
 ];
+
+export const CREATE_CACHE_KEYS = [
+  CacheKeys.EMPLOYEES,
+  CacheKeys.EMPLOYEE_OPTIONS,
+  CacheKeys.REPORTS_SUMMARY,
+  CacheKeys.REPORTS_DAILY,
+  CacheKeys.REPORTS_TIMELINE,
+  CacheKeys.AUDIT
+];
+
+export const UPDATE_CACHE_KEYS = [...CREATE_CACHE_KEYS, CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS];

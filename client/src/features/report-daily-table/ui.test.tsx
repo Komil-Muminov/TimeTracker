@@ -7,7 +7,7 @@ import { ReportDailyTable } from './ui';
 describe('ReportDailyTable', () => {
   it('выводит строки по дням с часами и числом записей', () => {
     const rows = [buildDailyRow(), buildDailyRow({ day: '2026-11-11', employeeName: 'Анна Смирнова', totalDurationSeconds: 1_800, entriesCount: 1 })];
-    render(<ReportDailyTable rows={rows} isLoading={false} />);
+    render(<ReportDailyTable rows={rows} isLoading={false} pagination={false} />);
 
     expect(screen.getByText('Анна Смирнова')).toBeInTheDocument();
     expect(screen.getByText('3 ч 0 мин')).toBeInTheDocument();

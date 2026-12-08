@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT e.id AS \"employee_id!\",\n               e.name AS \"employee_name!\",\n               (t.start_time AT TIME ZONE $4)::date AS \"day!\",\n               SUM(t.duration_seconds)::bigint AS \"total_duration_seconds!\",\n               COUNT(*) AS \"entries_count!\"\n        FROM time_entries t\n        JOIN employees e ON e.id = t.employee_id\n        WHERE t.status = 'completed'\n          AND t.start_time >= $1\n          AND t.start_time <= $2\n          AND ($3::uuid IS NULL OR e.id = $3)\n        GROUP BY e.id, 3\n        ORDER BY 3 DESC, e.name ASC\n        ",
+  "query": "\n        SELECT e.id AS \"employee_id!\",\n               e.name AS \"employee_name!\",\n               (t.start_time AT TIME ZONE $4)::date AS \"day!\",\n               SUM(t.duration_seconds)::bigint AS \"total_duration_seconds!\",\n               COUNT(*) AS \"entries_count!\"\n        FROM time_entries t\n        JOIN employees e ON e.id = t.employee_id\n        WHERE t.status = 'completed'\n          AND t.start_time >= $1\n          AND t.start_time <= $2\n          AND ($3::uuid IS NULL OR e.id = $3)\n          AND ($5::text IS NULL OR e.name ILIKE $5)\n        GROUP BY e.id, 3\n        ORDER BY 3 DESC, e.name ASC, e.id\n        LIMIT $6 OFFSET $7\n        ",
   "describe": {
     "columns": [
       {
@@ -49,7 +49,10 @@
         "Timestamptz",
         "Timestamptz",
         "Uuid",
-        "Text"
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
       ]
     },
     "nullable": [
@@ -60,5 +63,5 @@
       null
     ]
   },
-  "hash": "f5910d125be4ad511d52802b151eefa8e012d67a1cce89919b72adaa981d0705"
+  "hash": "9f4695ec33ce12d05f3b177eff768145a1067c1c7b7ff5014664a341c72b3d93"
 }

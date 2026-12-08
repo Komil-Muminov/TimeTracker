@@ -1,6 +1,6 @@
 import { AuditActions, AuditEntities, IAuditRecord } from '@/entities/audit';
 import { IEmployee } from '@/entities/employee';
-import { IDailyReportRow } from '@/entities/report';
+import { IDailyReportRow, IEmployeeReportSummary } from '@/entities/report';
 import { ITimeEntry, TimeEntryStatuses } from '@/entities/time-entry';
 
 export const buildEmployee = (overrides: Partial<IEmployee> = {}): IEmployee => ({
@@ -46,5 +46,17 @@ export const buildAuditRecord = (overrides: Partial<IAuditRecord> = {}): IAuditR
   actorLogin: 'admin',
   changes: { position: { from: 'Разработчик', to: 'Lead' } },
   createdAt: '2026-11-10T08:00:00Z',
+  ...overrides
+});
+
+export const buildReportSummary = (overrides: Partial<IEmployeeReportSummary> = {}): IEmployeeReportSummary => ({
+  employeeId: 'employee-1',
+  employeeName: 'Иван Петров',
+  position: 'Разработчик',
+  department: 'Разработка',
+  totalDurationSeconds: 7_200,
+  completedTasksCount: 2,
+  hasActiveTimer: false,
+  isActive: true,
   ...overrides
 });

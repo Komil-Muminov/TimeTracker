@@ -2,22 +2,31 @@ use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::db;
-use super::types::{Employee, EmployeeDto, EmployeeSearchQuery};
+use super::types::{
+    Employee, EmployeeDto, EmployeeOption, EmployeeOptionsQuery, EmployeeSearchQuery, INVALID_FLAG_MESSAGE,
+};
 use crate::error::{AppError, AppResult};
 use crate::modules::audit::{self, Actor, AuditAction};
 use crate::modules::auth::{self, CurrentUser};
 use crate::modules::time_entries;
+use crate::shared::pagination::Page;
+use crate::shared::search::parse_flag;
 
 const NOT_FOUND_MESSAGE: &str = "Сотрудник не найден";
 const ALREADY_INACTIVE_MESSAGE: &str = "Сотрудник уже деактивирован";
 const ALREADY_ACTIVE_MESSAGE: &str = "Сотрудник уже активен";
 const PASSWORD_FIELD: &str = "password";
 
-pub async fn search(pool: &PgPool, user: &CurrentUser, query: EmployeeSearchQuery) -> AppResult<Vec<Employee>> {
-    match user.scoped_employee(None)? {
-        None => Ok(db::find_all(pool, query.include_inactive.unwrap_or(false)).await?),
-        Some(own_id) => Ok(db::find_by_id(pool, own_id).await?.into_iter().collect()),
-    }
+pub async fn search(pool: &PgPool, user: &CurrentUser, query: EmployeeSearchQuery) -> AppResult<Page<Employee>> {
+    let filter = query.validate(user.scoped_employee(None)?)?;
+    let items = db::search(pool, &filter).await?;
+    let total = db::count(pool, &filter).await?;
+    Ok(filter.pagination.into_page(items, total))
+}
+
+pub async fn options(pool: &PgPool, user: &CurrentUser, query: EmployeeOptionsQuery) -> AppResult<Vec<EmployeeOption>> {
+    let include_inactive = parse_flag(query.include_inactive, INVALID_FLAG_MESSAGE)?;
+    Ok(db::options(pool, include_inactive, user.scoped_employee(None)?).await?)
 }
 
 pub async fn create(pool: &PgPool, actor: &Actor, dto: EmployeeDto) -> AppResult<Employee> {

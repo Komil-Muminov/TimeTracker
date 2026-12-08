@@ -8,6 +8,13 @@ export interface IEmployee {
   createdAt: string;
 }
 
+export interface IEmployeeOption {
+  id: string;
+  name: string;
+  position: string;
+  isActive: boolean;
+}
+
 export interface ICreateEmployeeDto {
   name: string;
   position: string;

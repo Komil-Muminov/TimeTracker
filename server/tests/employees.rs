@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use sqlx::PgPool;
 
 fn names(response: &Value) -> Vec<String> {
-    response
+    response["items"]
         .as_array()
         .map(|items| items.iter().filter_map(|item| item["name"].as_str().map(str::to_owned)).collect())
         .unwrap_or_default()
@@ -18,7 +18,7 @@ async fn admin_creates_employee_with_login(pool: PgPool) {
     let admin = app.admin_cookie().await;
     app.create_employee(&admin, "Иван Петров", "ivan").await;
 
-    let list = app.get("/api/employees/search", &admin).await.json();
+    let list = app.get("/api/employees/search", &admin).await.json()["items"].clone();
 
     assert_eq!(list[0]["name"], "Иван Петров");
     assert_eq!(list[0]["login"], "ivan");
@@ -107,7 +107,7 @@ async fn deactivation_blocks_login_stops_timer_and_keeps_history(pool: PgPool) {
     assert_eq!(app.get("/api/auth/me", &session).await.status, StatusCode::UNAUTHORIZED);
     assert_eq!(app.login("ivan", EMPLOYEE_PASSWORD).await.status, StatusCode::UNAUTHORIZED);
     assert_eq!(app.get("/api/time-entries/active", &admin).await.json(), json!([]));
-    let history = app.get(&format!("/api/time-entries/search?employeeId={id}"), &admin).await.json();
+    let history = app.get(&format!("/api/time-entries/search?employeeId={id}"), &admin).await.json()["items"].clone();
     assert_eq!(history[0]["status"], "completed");
 }
 

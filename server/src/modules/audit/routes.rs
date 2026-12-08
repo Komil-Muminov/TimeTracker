@@ -8,6 +8,7 @@ use super::types::{AuditRecord, AuditSearchQuery};
 use crate::error::AppResult;
 use crate::modules::auth::require_admin;
 use crate::shared::extract::AppQuery;
+use crate::shared::pagination::Page;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -19,6 +20,6 @@ pub fn router() -> Router<AppState> {
 async fn search_audit(
     State(state): State<AppState>,
     AppQuery(query): AppQuery<AuditSearchQuery>,
-) -> AppResult<Json<Vec<AuditRecord>>> {
+) -> AppResult<Json<Page<AuditRecord>>> {
     Ok(Json(service::search(&state.db, query).await?))
 }

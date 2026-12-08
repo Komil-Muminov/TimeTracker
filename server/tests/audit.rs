@@ -10,7 +10,7 @@ use timetracker_server::modules::time_entries::run_auto_stop;
 async fn history(app: &TestApp, admin: &str, query: &str) -> Vec<Value> {
     let response = app.get(&format!("/api/audit/search?{query}"), admin).await;
     assert_eq!(response.status, StatusCode::OK, "{}", response.text);
-    response.json().as_array().cloned().unwrap_or_default()
+    response.json()["items"].as_array().cloned().unwrap_or_default()
 }
 
 fn actions(records: &[Value]) -> Vec<&str> {
@@ -136,8 +136,11 @@ async fn log_is_admin_only_and_validates_filters(pool: PgPool) {
     let employee = app.employee_cookie("ivan").await;
 
     assert_eq!(app.get("/api/audit/search", &employee).await.status, StatusCode::FORBIDDEN);
-    assert_eq!(app.get("/api/audit/search?limit=0", &admin).await.status, StatusCode::BAD_REQUEST);
+    assert_eq!(app.get("/api/audit/search?pageSize=0", &admin).await.status, StatusCode::BAD_REQUEST);
     assert_eq!(app.get("/api/audit/search?entityType=unknown", &admin).await.status, StatusCode::BAD_REQUEST);
     assert_eq!(app.get("/api/audit/search?entityId=bad", &admin).await.status, StatusCode::BAD_REQUEST);
-    assert_eq!(history(&app, &admin, "limit=1").await.len(), 1);
+    assert_eq!(history(&app, &admin, "pageSize=1").await.len(), 1);
+    let page = app.get("/api/audit/search?page=2&pageSize=1", &admin).await.json();
+    assert_eq!(page["total"], 1);
+    assert_eq!(page["items"], json!([]));
 }
