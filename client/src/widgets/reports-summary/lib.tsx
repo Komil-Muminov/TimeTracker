@@ -1,6 +1,5 @@
 import { Badge, Progress, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import React from 'react';
 import { IEmployeeReportSummary } from '@/entities/report';
 import { formatDurationHuman } from '@/shared/lib';
 import { If } from '@/shared/ui';

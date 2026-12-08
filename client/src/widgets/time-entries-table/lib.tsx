@@ -1,7 +1,6 @@
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { Button, Popconfirm, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
-import React from 'react';
 import { ITimeEntry, StatusBadge, TimeEntryStatuses } from '@/entities/time-entry';
 import { formatDateTime, formatDurationHuman } from '@/shared/lib';
 import { If, Tooltip } from '@/shared/ui';
