@@ -5,7 +5,8 @@ use uuid::Uuid;
 use crate::error::AppResult;
 use crate::modules::auth::CredentialsDto;
 use crate::shared::pagination::{PageQuery, Pagination};
-use crate::shared::search::{parse_flag, search_pattern};
+use crate::shared::sort::{SortKey, SortOrder, SortQuery, Sorting};
+use crate::shared::text_filter::{like_pattern, parse_flag};
 use crate::shared::validation::{TextRule, required_text};
 
 pub const INVALID_FLAG_MESSAGE: &str = "Параметр includeInactive должен быть true или false";
@@ -52,9 +53,41 @@ pub struct EmployeeSearchQuery {
     #[serde(default)]
     pub include_inactive: Option<String>,
     #[serde(default)]
-    pub q: Option<String>,
+    pub name: Option<String>,
+    #[serde(default)]
+    pub department: Option<String>,
+    #[serde(default)]
+    pub position: Option<String>,
+    #[serde(default)]
+    pub login: Option<String>,
+    #[serde(flatten)]
+    pub sort: SortQuery,
     #[serde(flatten)]
     pub page: PageQuery,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmployeeSort {
+    CreatedAt,
+    Name,
+    Department,
+    Position,
+}
+
+impl SortKey for EmployeeSort {
+    const DEFAULT: Self = EmployeeSort::CreatedAt;
+    const DEFAULT_ORDER: SortOrder = SortOrder::Desc;
+    const ALL: &'static [Self] =
+        &[EmployeeSort::CreatedAt, EmployeeSort::Name, EmployeeSort::Department, EmployeeSort::Position];
+
+    fn as_str(&self) -> &'static str {
+        match self {
+            EmployeeSort::CreatedAt => "createdAt",
+            EmployeeSort::Name => "name",
+            EmployeeSort::Department => "department",
+            EmployeeSort::Position => "position",
+        }
+    }
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -68,7 +101,11 @@ pub struct EmployeeOptionsQuery {
 pub struct EmployeeFilter {
     pub include_inactive: bool,
     pub own_id: Option<Uuid>,
-    pub search: Option<String>,
+    pub name: Option<String>,
+    pub department: Option<String>,
+    pub position: Option<String>,
+    pub login: Option<String>,
+    pub sorting: Sorting<EmployeeSort>,
     pub pagination: Pagination,
 }
 
@@ -77,7 +114,11 @@ impl EmployeeSearchQuery {
         Ok(EmployeeFilter {
             include_inactive: parse_flag(self.include_inactive, INVALID_FLAG_MESSAGE)?,
             own_id,
-            search: search_pattern(self.q)?,
+            name: like_pattern(self.name)?,
+            department: like_pattern(self.department)?,
+            position: like_pattern(self.position)?,
+            login: like_pattern(self.login)?,
+            sorting: self.sort.validate()?,
             pagination: self.page.validate()?,
         })
     }

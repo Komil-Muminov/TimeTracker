@@ -10,7 +10,7 @@ use crate::modules::audit::{self, Actor, AuditAction};
 use crate::modules::auth::{self, CurrentUser};
 use crate::modules::time_entries;
 use crate::shared::pagination::Page;
-use crate::shared::search::parse_flag;
+use crate::shared::text_filter::parse_flag;
 
 const NOT_FOUND_MESSAGE: &str = "Сотрудник не найден";
 const ALREADY_INACTIVE_MESSAGE: &str = "Сотрудник уже деактивирован";

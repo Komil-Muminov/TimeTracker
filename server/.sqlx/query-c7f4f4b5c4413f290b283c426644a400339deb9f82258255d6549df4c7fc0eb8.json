@@ -1,0 +1,27 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"total!\"\n        FROM (\n            SELECT 1\n            FROM time_entries t\n            JOIN employees e ON e.id = t.employee_id\n            WHERE t.status = 'completed'\n              AND t.start_time >= $1\n              AND t.start_time <= $2\n              AND ($3::uuid IS NULL OR e.id = $3)\n              AND ($5::text IS NULL OR e.department ILIKE $5)\n            GROUP BY e.id, (t.start_time AT TIME ZONE $4)::date\n        ) grouped\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "c7f4f4b5c4413f290b283c426644a400339deb9f82258255d6549df4c7fc0eb8"
+}

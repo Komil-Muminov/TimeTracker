@@ -1,12 +1,14 @@
 use sqlx::PgExecutor;
 
 use super::super::types::{EmployeeReportSummary, ReportTotals};
-use crate::shared::filter::PeriodFilter;
+use super::super::filter::{ReportFilter, SummarySort};
+use crate::shared::sort::Sorting;
 use crate::shared::pagination::Pagination;
 
 pub async fn summary(
     executor: impl PgExecutor<'_>,
-    filter: &PeriodFilter,
+    filter: &ReportFilter,
+    sorting: Sorting<SummarySort>,
     pagination: Option<Pagination>,
 ) -> sqlx::Result<Vec<EmployeeReportSummary>> {
     sqlx::query_as!(
@@ -33,16 +35,25 @@ pub async fn summary(
         FROM employees e
         LEFT JOIN completed c ON c.employee_id = e.id
         WHERE ($3::uuid IS NULL OR e.id = $3)
-          AND ($4::text IS NULL OR e.name ILIKE $4 OR e.position ILIKE $4 OR e.department ILIKE $4)
+          AND ($4::text IS NULL OR e.department ILIKE $4)
         GROUP BY e.id
         HAVING e.deactivated_at IS NULL OR COUNT(c.employee_id) > 0
-        ORDER BY 5 DESC, e.name ASC, e.id
-        LIMIT $5 OFFSET $6
+        ORDER BY
+          CASE WHEN $5 = 'totalDurationSeconds' AND $6 = 'asc' THEN COALESCE(SUM(c.duration_seconds), 0) END ASC,
+          CASE WHEN $5 = 'totalDurationSeconds' AND $6 = 'desc' THEN COALESCE(SUM(c.duration_seconds), 0) END DESC,
+          CASE WHEN $5 = 'completedTasksCount' AND $6 = 'asc' THEN COUNT(c.employee_id) END ASC,
+          CASE WHEN $5 = 'completedTasksCount' AND $6 = 'desc' THEN COUNT(c.employee_id) END DESC,
+          CASE WHEN $5 = 'employeeName' AND $6 = 'asc' THEN e.name END ASC,
+          CASE WHEN $5 = 'employeeName' AND $6 = 'desc' THEN e.name END DESC,
+          e.name ASC, e.id
+        LIMIT $7 OFFSET $8
         "#,
-        filter.start_date,
-        filter.end_date,
-        filter.employee_id,
-        filter.search,
+        filter.period.start_date,
+        filter.period.end_date,
+        filter.period.employee_id,
+        filter.department,
+        sorting.key_name(),
+        sorting.order_name(),
         pagination.map(|page| page.limit()),
         pagination.map(|page| page.offset()),
     )
@@ -50,7 +61,7 @@ pub async fn summary(
     .await
 }
 
-pub async fn totals(executor: impl PgExecutor<'_>, filter: &PeriodFilter) -> sqlx::Result<ReportTotals> {
+pub async fn totals(executor: impl PgExecutor<'_>, filter: &ReportFilter) -> sqlx::Result<ReportTotals> {
     sqlx::query_as!(
         ReportTotals,
         r#"
@@ -71,7 +82,7 @@ pub async fn totals(executor: impl PgExecutor<'_>, filter: &PeriodFilter) -> sql
             FROM employees e
             LEFT JOIN completed c ON c.employee_id = e.id
             WHERE ($3::uuid IS NULL OR e.id = $3)
-              AND ($4::text IS NULL OR e.name ILIKE $4 OR e.position ILIKE $4 OR e.department ILIKE $4)
+              AND ($4::text IS NULL OR e.department ILIKE $4)
             GROUP BY e.id
             HAVING e.deactivated_at IS NULL OR COUNT(c.employee_id) > 0
         )
@@ -82,10 +93,10 @@ pub async fn totals(executor: impl PgExecutor<'_>, filter: &PeriodFilter) -> sql
                COALESCE(MAX(seconds), 0)::bigint AS "max_duration_seconds!"
         FROM grouped
         "#,
-        filter.start_date,
-        filter.end_date,
-        filter.employee_id,
-        filter.search,
+        filter.period.start_date,
+        filter.period.end_date,
+        filter.period.employee_id,
+        filter.department,
     )
     .fetch_one(executor)
     .await

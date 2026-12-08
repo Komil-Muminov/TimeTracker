@@ -6,7 +6,8 @@ use uuid::Uuid;
 use crate::error::AppResult;
 use crate::modules::auth::CurrentUser;
 use crate::shared::pagination::{PageQuery, Pagination};
-use crate::shared::search::search_pattern;
+use crate::shared::sort::{SortKey, SortOrder, SortQuery, Sorting};
+use crate::shared::text_filter::like_pattern;
 use crate::shared::validation::{ensure_period, optional_datetime, optional_id};
 
 const INVALID_ENTITY_ID_MESSAGE: &str = "Некорректный идентификатор объекта";
@@ -21,7 +22,7 @@ pub enum AuditEntity {
     TimeEntry,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, sqlx::Type)]
 #[sqlx(type_name = "audit_action", rename_all = "snake_case")]
 #[serde(rename_all = "snake_case")]
 pub enum AuditAction {
@@ -89,13 +90,32 @@ pub struct AuditSearchQuery {
     #[serde(default)]
     pub entity_id: Option<String>,
     #[serde(default)]
+    pub action: Option<AuditAction>,
+    #[serde(default)]
+    pub actor_login: Option<String>,
+    #[serde(default)]
     pub start_date: Option<String>,
     #[serde(default)]
     pub end_date: Option<String>,
-    #[serde(default)]
-    pub q: Option<String>,
+    #[serde(flatten)]
+    pub sort: SortQuery,
     #[serde(flatten)]
     pub page: PageQuery,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AuditSort {
+    CreatedAt,
+}
+
+impl SortKey for AuditSort {
+    const DEFAULT: Self = AuditSort::CreatedAt;
+    const DEFAULT_ORDER: SortOrder = SortOrder::Desc;
+    const ALL: &'static [Self] = &[AuditSort::CreatedAt];
+
+    fn as_str(&self) -> &'static str {
+        "createdAt"
+    }
 }
 
 #[derive(Debug)]
@@ -104,7 +124,9 @@ pub struct AuditFilter {
     pub entity_id: Option<Uuid>,
     pub start_date: Option<DateTime<Utc>>,
     pub end_date: Option<DateTime<Utc>>,
-    pub search: Option<String>,
+    pub action: Option<AuditAction>,
+    pub actor_login: Option<String>,
+    pub sorting: Sorting<AuditSort>,
     pub pagination: Pagination,
 }
 
@@ -115,7 +137,9 @@ impl AuditSearchQuery {
             entity_id: optional_id(self.entity_id, INVALID_ENTITY_ID_MESSAGE)?,
             start_date: optional_datetime(self.start_date)?,
             end_date: optional_datetime(self.end_date)?,
-            search: search_pattern(self.q)?,
+            action: self.action,
+            actor_login: like_pattern(self.actor_login)?,
+            sorting: self.sort.validate()?,
             pagination: self.page.validate()?,
         };
         ensure_period(filter.start_date, filter.end_date)?;

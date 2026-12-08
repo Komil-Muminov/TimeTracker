@@ -1,6 +1,7 @@
 mod audit;
 mod db;
 mod export;
+mod filter;
 mod jobs;
 mod queries;
 mod routes;

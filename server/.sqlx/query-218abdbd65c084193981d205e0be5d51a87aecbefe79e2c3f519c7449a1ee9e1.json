@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"total!\"\n        FROM time_entries t\n        WHERE ($1::uuid IS NULL OR t.employee_id = $1)\n          AND ($2::timestamptz IS NULL OR t.start_time >= $2)\n          AND ($3::timestamptz IS NULL OR t.start_time <= $3)\n          AND ($4::time_entry_status IS NULL OR t.status = $4)\n          AND ($5::text IS NULL OR t.task_description ILIKE $5)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        {
+          "Custom": {
+            "name": "time_entry_status",
+            "kind": {
+              "Enum": [
+                "running",
+                "completed"
+              ]
+            }
+          }
+        },
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "218abdbd65c084193981d205e0be5d51a87aecbefe79e2c3f519c7449a1ee9e1"
+}

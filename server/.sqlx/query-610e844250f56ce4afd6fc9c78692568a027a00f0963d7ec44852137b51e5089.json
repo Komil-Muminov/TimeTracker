@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,\n               t.end_time, t.duration_seconds, t.status AS \"status: TimeEntryStatus\", t.created_at,\n               t.auto_stopped\n        FROM time_entries t\n        JOIN employees e ON e.id = t.employee_id\n        WHERE ($1::uuid IS NULL OR t.employee_id = $1)\n          AND ($2::timestamptz IS NULL OR t.start_time >= $2)\n          AND ($3::timestamptz IS NULL OR t.start_time <= $3)\n          AND ($6::text IS NULL OR t.task_description ILIKE $6 OR e.name ILIKE $6)\n        ORDER BY t.start_time DESC, t.id DESC\n        LIMIT $4 OFFSET $5\n        ",
+  "query": "\n        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,\n               t.end_time, t.duration_seconds, t.status AS \"status: TimeEntryStatus\", t.created_at,\n               t.auto_stopped\n        FROM time_entries t\n        JOIN employees e ON e.id = t.employee_id\n        WHERE ($1::uuid IS NULL OR t.employee_id = $1)\n          AND ($2::timestamptz IS NULL OR t.start_time >= $2)\n          AND ($3::timestamptz IS NULL OR t.start_time <= $3)\n          AND ($4::time_entry_status IS NULL OR t.status = $4)\n          AND ($5::text IS NULL OR t.task_description ILIKE $5)\n        ORDER BY\n          CASE WHEN $6 = 'startTime' AND $7 = 'asc' THEN t.start_time END ASC,\n          CASE WHEN $6 = 'startTime' AND $7 = 'desc' THEN t.start_time END DESC,\n          CASE WHEN $6 = 'durationSeconds' AND $7 = 'asc' THEN t.duration_seconds END ASC NULLS LAST,\n          CASE WHEN $6 = 'durationSeconds' AND $7 = 'desc' THEN t.duration_seconds END DESC NULLS LAST,\n          CASE WHEN $6 = 'employeeName' AND $7 = 'asc' THEN e.name END ASC,\n          CASE WHEN $6 = 'employeeName' AND $7 = 'desc' THEN e.name END DESC,\n          CASE WHEN $6 = 'taskDescription' AND $7 = 'asc' THEN t.task_description END ASC,\n          CASE WHEN $6 = 'taskDescription' AND $7 = 'desc' THEN t.task_description END DESC,\n          t.start_time DESC, t.id DESC\n        LIMIT $8 OFFSET $9\n        ",
   "describe": {
     "columns": [
       {
@@ -129,9 +129,22 @@
         "Uuid",
         "Timestamptz",
         "Timestamptz",
+        {
+          "Custom": {
+            "name": "time_entry_status",
+            "kind": {
+              "Enum": [
+                "running",
+                "completed"
+              ]
+            }
+          }
+        },
+        "Text",
+        "Text",
+        "Text",
         "Int8",
-        "Int8",
-        "Text"
+        "Int8"
       ]
     },
     "nullable": [
@@ -147,5 +160,5 @@
       false
     ]
   },
-  "hash": "7ef674b76a5ab9ef651b780e6422f16517e9559be7d25a9c1a061d5fa62405af"
+  "hash": "610e844250f56ce4afd6fc9c78692568a027a00f0963d7ec44852137b51e5089"
 }

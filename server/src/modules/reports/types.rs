@@ -1,9 +1,8 @@
 use chrono::NaiveDate;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use uuid::Uuid;
 
-use crate::shared::filter::PeriodFilterQuery;
-use crate::shared::pagination::{Page, PageQuery};
+use crate::shared::pagination::Page;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -52,12 +51,4 @@ pub struct SummaryReport {
     #[serde(flatten)]
     pub page: Page<EmployeeReportSummary>,
     pub totals: ReportTotals,
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct ReportPageQuery {
-    #[serde(flatten)]
-    pub period: PeriodFilterQuery,
-    #[serde(flatten)]
-    pub page: PageQuery,
 }

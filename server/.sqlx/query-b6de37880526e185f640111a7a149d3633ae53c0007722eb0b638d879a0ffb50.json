@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT e.id, e.name, e.position, e.department, u.login AS \"login?\",\n               (e.deactivated_at IS NULL) AS \"is_active!\", e.created_at\n        FROM employees e\n        LEFT JOIN users u ON u.employee_id = e.id\n        WHERE ($1 OR e.deactivated_at IS NULL)\n          AND ($2::uuid IS NULL OR e.id = $2)\n          AND ($3::text IS NULL OR e.name ILIKE $3 OR e.position ILIKE $3\n               OR e.department ILIKE $3 OR u.login ILIKE $3)\n        ORDER BY (e.deactivated_at IS NOT NULL), e.created_at DESC, e.id\n        LIMIT $4 OFFSET $5\n        ",
+  "query": "\n        SELECT e.id, e.name, e.position, e.department, u.login AS \"login?\",\n               (e.deactivated_at IS NULL) AS \"is_active!\", e.created_at\n        FROM employees e\n        LEFT JOIN users u ON u.employee_id = e.id\n        WHERE ($1 OR e.deactivated_at IS NULL)\n          AND ($2::uuid IS NULL OR e.id = $2)\n          AND ($3::text IS NULL OR e.name ILIKE $3)\n          AND ($4::text IS NULL OR e.department ILIKE $4)\n          AND ($5::text IS NULL OR e.position ILIKE $5)\n          AND ($6::text IS NULL OR u.login ILIKE $6)\n        ORDER BY\n          (e.deactivated_at IS NOT NULL),\n          CASE WHEN $7 = 'createdAt' AND $8 = 'asc' THEN e.created_at END ASC,\n          CASE WHEN $7 = 'createdAt' AND $8 = 'desc' THEN e.created_at END DESC,\n          CASE WHEN $7 = 'name' AND $8 = 'asc' THEN e.name END ASC,\n          CASE WHEN $7 = 'name' AND $8 = 'desc' THEN e.name END DESC,\n          CASE WHEN $7 = 'department' AND $8 = 'asc' THEN e.department END ASC,\n          CASE WHEN $7 = 'department' AND $8 = 'desc' THEN e.department END DESC,\n          CASE WHEN $7 = 'position' AND $8 = 'asc' THEN e.position END ASC,\n          CASE WHEN $7 = 'position' AND $8 = 'desc' THEN e.position END DESC,\n          e.id\n        LIMIT $9 OFFSET $10\n        ",
   "describe": {
     "columns": [
       {
@@ -81,6 +81,11 @@
         "Bool",
         "Uuid",
         "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
         "Int8",
         "Int8"
       ]
@@ -95,5 +100,5 @@
       false
     ]
   },
-  "hash": "f0ab66803f66c8ace4144f959eec8f09775a6934870cbff2a34324d427d7d79d"
+  "hash": "b6de37880526e185f640111a7a149d3633ae53c0007722eb0b638d879a0ffb50"
 }

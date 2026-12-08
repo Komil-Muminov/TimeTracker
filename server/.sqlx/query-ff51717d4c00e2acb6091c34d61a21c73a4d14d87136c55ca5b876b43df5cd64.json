@@ -1,0 +1,41 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        WITH days AS (\n            SELECT generate_series(($1::timestamptz AT TIME ZONE $4)::date, ($2::timestamptz AT TIME ZONE $4)::date, interval '1 day')::date AS day\n        ),\n        entries AS (\n            SELECT (t.start_time AT TIME ZONE $4)::date AS day, t.duration_seconds\n            FROM time_entries t\n            JOIN employees e ON e.id = t.employee_id\n            WHERE t.status = 'completed'\n              AND t.start_time >= $1\n              AND t.start_time <= $2\n              AND ($3::uuid IS NULL OR e.id = $3)\n              AND ($5::text IS NULL OR e.department ILIKE $5)\n        )\n        SELECT d.day AS \"day!\",\n               COALESCE(SUM(en.duration_seconds), 0)::bigint AS \"total_duration_seconds!\",\n               COUNT(en.day) AS \"entries_count!\"\n        FROM days d\n        LEFT JOIN entries en ON en.day = d.day\n        GROUP BY d.day\n        ORDER BY d.day\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "day!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "total_duration_seconds!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "entries_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Uuid",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "ff51717d4c00e2acb6091c34d61a21c73a4d14d87136c55ca5b876b43df5cd64"
+}

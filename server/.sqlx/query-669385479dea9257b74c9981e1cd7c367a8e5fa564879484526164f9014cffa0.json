@@ -1,0 +1,69 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT e.id AS \"employee_id!\",\n               e.name AS \"employee_name!\",\n               (t.start_time AT TIME ZONE $4)::date AS \"day!\",\n               SUM(t.duration_seconds)::bigint AS \"total_duration_seconds!\",\n               COUNT(*) AS \"entries_count!\"\n        FROM time_entries t\n        JOIN employees e ON e.id = t.employee_id\n        WHERE t.status = 'completed'\n          AND t.start_time >= $1\n          AND t.start_time <= $2\n          AND ($3::uuid IS NULL OR e.id = $3)\n          AND ($5::text IS NULL OR e.department ILIKE $5)\n        GROUP BY e.id, 3\n        ORDER BY\n          CASE WHEN $6 = 'day' AND $7 = 'asc' THEN (t.start_time AT TIME ZONE $4)::date END ASC,\n          CASE WHEN $6 = 'day' AND $7 = 'desc' THEN (t.start_time AT TIME ZONE $4)::date END DESC,\n          CASE WHEN $6 = 'totalDurationSeconds' AND $7 = 'asc' THEN SUM(t.duration_seconds) END ASC,\n          CASE WHEN $6 = 'totalDurationSeconds' AND $7 = 'desc' THEN SUM(t.duration_seconds) END DESC,\n          CASE WHEN $6 = 'employeeName' AND $7 = 'asc' THEN e.name END ASC,\n          CASE WHEN $6 = 'employeeName' AND $7 = 'desc' THEN e.name END DESC,\n          3 DESC, e.name ASC, e.id\n        LIMIT $8 OFFSET $9\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "employee_id!",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "employee_name!",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "employees",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "day!",
+        "type_info": "Date",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "total_duration_seconds!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "entries_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Timestamptz",
+        "Timestamptz",
+        "Uuid",
+        "Text",
+        "Text",
+        "Text",
+        "Text",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "669385479dea9257b74c9981e1cd7c367a8e5fa564879484526164f9014cffa0"
+}

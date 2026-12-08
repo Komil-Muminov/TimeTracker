@@ -4,12 +4,12 @@ use axum::routing::get;
 use axum::{Json, Router};
 
 use super::service;
-use super::types::{DailyReportRow, ReportPageQuery, SummaryReport, TimelinePoint};
+use super::filter::{ReportKeysQuery, ReportPageQuery};
+use super::types::{DailyReportRow, SummaryReport, TimelinePoint};
 use crate::error::AppResult;
 use crate::modules::auth::require_admin;
 use crate::shared::csv::CsvDocument;
 use crate::shared::extract::AppQuery;
-use crate::shared::filter::PeriodFilterQuery;
 use crate::shared::pagination::Page;
 use crate::state::AppState;
 
@@ -39,21 +39,21 @@ async fn daily_report(
 
 async fn timeline_report(
     State(state): State<AppState>,
-    AppQuery(query): AppQuery<PeriodFilterQuery>,
+    AppQuery(query): AppQuery<ReportKeysQuery>,
 ) -> AppResult<Json<Vec<TimelinePoint>>> {
     Ok(Json(service::timeline(&state.db, query).await?))
 }
 
 async fn export_summary(
     State(state): State<AppState>,
-    AppQuery(query): AppQuery<PeriodFilterQuery>,
+    AppQuery(query): AppQuery<ReportKeysQuery>,
 ) -> AppResult<CsvDocument> {
     service::export_summary(&state.db, query).await
 }
 
 async fn export_daily(
     State(state): State<AppState>,
-    AppQuery(query): AppQuery<PeriodFilterQuery>,
+    AppQuery(query): AppQuery<ReportKeysQuery>,
 ) -> AppResult<CsvDocument> {
     service::export_daily(&state.db, query).await
 }

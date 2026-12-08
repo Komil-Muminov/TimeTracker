@@ -32,17 +32,23 @@ pub async fn search(executor: impl PgExecutor<'_>, filter: &AuditFilter) -> sqlx
           AND ($2::uuid IS NULL OR a.entity_id = $2)
           AND ($3::timestamptz IS NULL OR a.created_at >= $3)
           AND ($4::timestamptz IS NULL OR a.created_at <= $4)
-          AND ($7::text IS NULL OR a.entity_label ILIKE $7 OR a.actor_login ILIKE $7)
-        ORDER BY a.created_at DESC, a.id DESC
-        LIMIT $5 OFFSET $6
+          AND ($5::audit_action IS NULL OR a.action = $5)
+          AND ($6::text IS NULL OR a.actor_login ILIKE $6)
+        ORDER BY
+          CASE WHEN $7 = 'asc' THEN a.created_at END ASC,
+          CASE WHEN $7 = 'desc' THEN a.created_at END DESC,
+          a.id DESC
+        LIMIT $8 OFFSET $9
         "#,
         filter.entity_type as Option<AuditEntity>,
         filter.entity_id,
         filter.start_date,
         filter.end_date,
+        filter.action as Option<AuditAction>,
+        filter.actor_login,
+        filter.sorting.order_name(),
         filter.pagination.limit(),
         filter.pagination.offset(),
-        filter.search,
     )
     .fetch_all(executor)
     .await
@@ -57,13 +63,15 @@ pub async fn count(executor: impl PgExecutor<'_>, filter: &AuditFilter) -> sqlx:
           AND ($2::uuid IS NULL OR a.entity_id = $2)
           AND ($3::timestamptz IS NULL OR a.created_at >= $3)
           AND ($4::timestamptz IS NULL OR a.created_at <= $4)
-          AND ($5::text IS NULL OR a.entity_label ILIKE $5 OR a.actor_login ILIKE $5)
+          AND ($5::audit_action IS NULL OR a.action = $5)
+          AND ($6::text IS NULL OR a.actor_login ILIKE $6)
         "#,
         filter.entity_type as Option<AuditEntity>,
         filter.entity_id,
         filter.start_date,
         filter.end_date,
-        filter.search,
+        filter.action as Option<AuditAction>,
+        filter.actor_login,
     )
     .fetch_one(executor)
     .await

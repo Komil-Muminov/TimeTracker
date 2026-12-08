@@ -28,47 +28,81 @@ async fn seeded(pool: PgPool) -> (TestApp, String, String) {
 }
 
 #[sqlx::test]
-async fn entries_search_matches_task_and_employee_case_insensitive(pool: PgPool) {
+async fn entries_filter_by_task_and_status_keys(pool: PgPool) {
     let (app, admin, _) = seeded(pool).await;
 
-    let by_task = app.get("/api/time-entries/search?q=api", &admin).await.json();
-    let by_name = app.get("/api/time-entries/search?q=смирнова", &admin).await.json();
+    let by_task = app.get("/api/time-entries/search?task=api", &admin).await.json();
+    let by_status = app.get("/api/time-entries/search?status=completed", &admin).await.json();
+    let bad_status = app.get("/api/time-entries/search?status=paused", &admin).await;
+    let no_universal = app.get("/api/time-entries/search?q=смирнова", &admin).await.json();
 
     assert_eq!(field(&by_task, "taskDescription"), vec!["Разработка API"]);
     assert_eq!(by_task["total"], 1);
-    assert_eq!(field(&by_name, "taskDescription"), vec!["Дизайн макетов"]);
+    assert_eq!(by_status["total"], 3);
+    assert_eq!(bad_status.status, StatusCode::BAD_REQUEST);
+    assert_eq!(no_universal["total"], 3);
+}
+
+#[sqlx::test]
+async fn task_key_does_not_search_employee_name(pool: PgPool) {
+    let (app, admin, _) = seeded(pool).await;
+
+    let page = app.get("/api/time-entries/search?task=смирнова", &admin).await.json();
+
+    assert_eq!(page["total"], 0);
 }
 
 #[sqlx::test]
 async fn like_wildcards_are_searched_literally(pool: PgPool) {
     let (app, admin, _) = seeded(pool).await;
 
-    let percent = app.get("/api/time-entries/search?q=100%25_", &admin).await.json();
-    let underscore = app.get("/api/time-entries/search?q=_", &admin).await.json();
+    let percent = app.get("/api/time-entries/search?task=100%25_", &admin).await.json();
+    let underscore = app.get("/api/time-entries/search?task=_", &admin).await.json();
 
     assert_eq!(field(&percent, "taskDescription"), vec!["Ревью 100%_кода"]);
     assert_eq!(underscore["total"], 1);
 }
 
 #[sqlx::test]
-async fn export_respects_search(pool: PgPool) {
+async fn entries_sort_by_whitelisted_keys(pool: PgPool) {
     let (app, admin, _) = seeded(pool).await;
 
-    let csv = app.get("/api/time-entries/export?q=дизайн", &admin).await.text;
+    let by_duration = app.get("/api/time-entries/search?sortBy=durationSeconds&sortOrder=asc", &admin).await.json();
+    let by_name = app.get("/api/time-entries/search?sortBy=employeeName&sortOrder=asc", &admin).await.json();
+    let unknown = app.get("/api/time-entries/search?sortBy=password", &admin).await;
+    let bad_order = app.get("/api/time-entries/search?sortOrder=up", &admin).await;
+
+    assert_eq!(field(&by_duration, "taskDescription"), vec!["Дизайн макетов", "Ревью 100%_кода", "Разработка API"]);
+    assert_eq!(field(&by_name, "employeeName")[0], "Анна Смирнова");
+    assert_eq!(unknown.status, StatusCode::BAD_REQUEST);
+    assert_eq!(bad_order.status, StatusCode::BAD_REQUEST);
+}
+
+#[sqlx::test]
+async fn export_respects_keys(pool: PgPool) {
+    let (app, admin, _) = seeded(pool).await;
+
+    let csv = app.get("/api/time-entries/export?task=дизайн", &admin).await.text;
 
     assert!(csv.contains("Дизайн макетов"));
     assert!(!csv.contains("Разработка API"));
 }
 
 #[sqlx::test]
-async fn employees_search_pages_and_filters(pool: PgPool) {
+async fn employees_filter_by_separate_keys(pool: PgPool) {
     let (app, admin, _) = seeded(pool).await;
 
-    let by_login = app.get("/api/employees/search?q=ANNA", &admin).await.json();
+    let by_login = app.get("/api/employees/search?login=ANNA", &admin).await.json();
+    let by_name = app.get("/api/employees/search?name=петров", &admin).await.json();
+    let name_is_not_login = app.get("/api/employees/search?name=anna", &admin).await.json();
+    let sorted = app.get("/api/employees/search?sortBy=name&sortOrder=asc", &admin).await.json();
     let first = app.get("/api/employees/search?pageSize=1", &admin).await.json();
     let bad_flag = app.get("/api/employees/search?includeInactive=yes", &admin).await;
 
     assert_eq!(field(&by_login, "name"), vec!["Анна Смирнова"]);
+    assert_eq!(field(&by_name, "name"), vec!["Иван Петров"]);
+    assert_eq!(name_is_not_login["total"], 0);
+    assert_eq!(field(&sorted, "name"), vec!["Анна Смирнова", "Иван Петров"]);
     assert_eq!(first["total"], 2);
     assert_eq!(field(&first, "name").len(), 1);
     assert_eq!(bad_flag.status, StatusCode::BAD_REQUEST);
@@ -90,19 +124,25 @@ async fn employee_options_list_everyone_for_selects(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn reports_search_paging_and_totals(pool: PgPool) {
-    let (app, admin, _) = seeded(pool).await;
+async fn reports_filter_by_department_sort_and_page(pool: PgPool) {
+    let (app, admin, ivan) = seeded(pool).await;
+    let body = json!({ "name": "Иван Петров", "position": "Дизайнер", "department": "Дизайн" });
+    assert_eq!(app.patch(&format!("/api/employees/update/{ivan}"), &admin, body).await.status, StatusCode::OK);
 
     let page = app.get(&format!("/api/reports/summary?{PERIOD}&pageSize=1&page=2"), &admin).await.json();
-    let found = app.get(&format!("/api/reports/summary?{PERIOD}&q=иван"), &admin).await.json();
+    let found = app.get(&format!("/api/reports/summary?{PERIOD}&department=дизайн"), &admin).await.json();
+    let by_name = app.get(&format!("/api/reports/summary?{PERIOD}&sortBy=employeeName&sortOrder=asc"), &admin).await.json();
     let daily = app.get(&format!("/api/reports/daily?{PERIOD}&pageSize=2"), &admin).await.json();
+    let daily_asc = app.get(&format!("/api/reports/daily?{PERIOD}&sortBy=day&sortOrder=asc"), &admin).await.json();
 
     assert_eq!(field(&page, "employeeName"), vec!["Анна Смирнова"]);
     assert_eq!(page["totals"]["totalSeconds"], 3 * 3600 + 1800);
     assert_eq!(found["totals"]["employeesCount"], 1);
     assert_eq!(found["totals"]["totalSeconds"], 3 * 3600);
+    assert_eq!(field(&by_name, "employeeName"), vec!["Анна Смирнова", "Иван Петров"]);
     assert_eq!(daily["total"], 3);
     assert_eq!(field(&daily, "day"), vec!["2026-11-12", "2026-11-11"]);
+    assert_eq!(field(&daily_asc, "day")[0], "2026-11-10");
 }
 
 #[sqlx::test]
@@ -124,14 +164,16 @@ async fn timeline_has_point_for_every_day(pool: PgPool) {
 }
 
 #[sqlx::test]
-async fn audit_search_matches_label_and_actor(pool: PgPool) {
+async fn audit_filters_by_action_and_actor(pool: PgPool) {
     let (app, admin, _) = seeded(pool).await;
 
-    let by_label = app.get("/api/audit/search?q=дизайн", &admin).await.json();
-    let by_actor = app.get("/api/audit/search?q=ADMIN&pageSize=1", &admin).await.json();
-    let too_long = app.get(&format!("/api/audit/search?q={}", "я".repeat(101)), &admin).await;
+    let created = app.get("/api/audit/search?action=create", &admin).await.json();
+    let by_actor = app.get("/api/audit/search?actorLogin=ADMIN&pageSize=1", &admin).await.json();
+    let oldest = app.get("/api/audit/search?sortBy=createdAt&sortOrder=asc&pageSize=1", &admin).await.json();
+    let too_long = app.get(&format!("/api/audit/search?actorLogin={}", "я".repeat(101)), &admin).await;
 
-    assert_eq!(by_label["total"], 1);
+    assert_eq!(created["total"], 5);
     assert_eq!(by_actor["total"], 5);
+    assert_eq!(oldest["items"][0]["entityLabel"], "Иван Петров");
     assert_eq!(too_long.status, StatusCode::BAD_REQUEST);
 }

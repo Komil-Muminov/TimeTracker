@@ -1,8 +1,8 @@
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
+use super::super::filter::TimeEntryFilter;
 use super::super::types::{TimeEntry, TimeEntryStatus};
-use crate::shared::filter::PeriodFilter;
 use crate::shared::pagination::Pagination;
 
 pub async fn find_by_id(executor: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<Option<TimeEntry>> {
@@ -61,7 +61,7 @@ pub async fn find_all_running(executor: impl PgExecutor<'_>) -> sqlx::Result<Vec
 
 pub async fn search(
     executor: impl PgExecutor<'_>,
-    filter: &PeriodFilter,
+    filter: &TimeEntryFilter,
     pagination: Option<Pagination>,
 ) -> sqlx::Result<Vec<TimeEntry>> {
     sqlx::query_as!(
@@ -75,36 +75,50 @@ pub async fn search(
         WHERE ($1::uuid IS NULL OR t.employee_id = $1)
           AND ($2::timestamptz IS NULL OR t.start_time >= $2)
           AND ($3::timestamptz IS NULL OR t.start_time <= $3)
-          AND ($6::text IS NULL OR t.task_description ILIKE $6 OR e.name ILIKE $6)
-        ORDER BY t.start_time DESC, t.id DESC
-        LIMIT $4 OFFSET $5
+          AND ($4::time_entry_status IS NULL OR t.status = $4)
+          AND ($5::text IS NULL OR t.task_description ILIKE $5)
+        ORDER BY
+          CASE WHEN $6 = 'startTime' AND $7 = 'asc' THEN t.start_time END ASC,
+          CASE WHEN $6 = 'startTime' AND $7 = 'desc' THEN t.start_time END DESC,
+          CASE WHEN $6 = 'durationSeconds' AND $7 = 'asc' THEN t.duration_seconds END ASC NULLS LAST,
+          CASE WHEN $6 = 'durationSeconds' AND $7 = 'desc' THEN t.duration_seconds END DESC NULLS LAST,
+          CASE WHEN $6 = 'employeeName' AND $7 = 'asc' THEN e.name END ASC,
+          CASE WHEN $6 = 'employeeName' AND $7 = 'desc' THEN e.name END DESC,
+          CASE WHEN $6 = 'taskDescription' AND $7 = 'asc' THEN t.task_description END ASC,
+          CASE WHEN $6 = 'taskDescription' AND $7 = 'desc' THEN t.task_description END DESC,
+          t.start_time DESC, t.id DESC
+        LIMIT $8 OFFSET $9
         "#,
-        filter.employee_id,
-        filter.start_date,
-        filter.end_date,
+        filter.period.employee_id,
+        filter.period.start_date,
+        filter.period.end_date,
+        filter.status as Option<TimeEntryStatus>,
+        filter.task,
+        filter.sorting.key_name(),
+        filter.sorting.order_name(),
         pagination.map(|page| page.limit()),
         pagination.map(|page| page.offset()),
-        filter.search,
     )
     .fetch_all(executor)
     .await
 }
 
-pub async fn count(executor: impl PgExecutor<'_>, filter: &PeriodFilter) -> sqlx::Result<i64> {
+pub async fn count(executor: impl PgExecutor<'_>, filter: &TimeEntryFilter) -> sqlx::Result<i64> {
     sqlx::query_scalar!(
         r#"
         SELECT COUNT(*) AS "total!"
         FROM time_entries t
-        JOIN employees e ON e.id = t.employee_id
         WHERE ($1::uuid IS NULL OR t.employee_id = $1)
           AND ($2::timestamptz IS NULL OR t.start_time >= $2)
           AND ($3::timestamptz IS NULL OR t.start_time <= $3)
-          AND ($4::text IS NULL OR t.task_description ILIKE $4 OR e.name ILIKE $4)
+          AND ($4::time_entry_status IS NULL OR t.status = $4)
+          AND ($5::text IS NULL OR t.task_description ILIKE $5)
         "#,
-        filter.employee_id,
-        filter.start_date,
-        filter.end_date,
-        filter.search,
+        filter.period.employee_id,
+        filter.period.start_date,
+        filter.period.end_date,
+        filter.status as Option<TimeEntryStatus>,
+        filter.task,
     )
     .fetch_one(executor)
     .await

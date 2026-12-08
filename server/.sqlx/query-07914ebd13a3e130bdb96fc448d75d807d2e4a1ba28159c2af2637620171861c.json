@@ -1,0 +1,54 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        SELECT COUNT(*) AS \"total!\"\n        FROM audit_log a\n        WHERE ($1::audit_entity IS NULL OR a.entity_type = $1)\n          AND ($2::uuid IS NULL OR a.entity_id = $2)\n          AND ($3::timestamptz IS NULL OR a.created_at >= $3)\n          AND ($4::timestamptz IS NULL OR a.created_at <= $4)\n          AND ($5::audit_action IS NULL OR a.action = $5)\n          AND ($6::text IS NULL OR a.actor_login ILIKE $6)\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        {
+          "Custom": {
+            "name": "audit_entity",
+            "kind": {
+              "Enum": [
+                "employee",
+                "time_entry"
+              ]
+            }
+          }
+        },
+        "Uuid",
+        "Timestamptz",
+        "Timestamptz",
+        {
+          "Custom": {
+            "name": "audit_action",
+            "kind": {
+              "Enum": [
+                "create",
+                "update",
+                "delete",
+                "start",
+                "stop",
+                "auto_stop",
+                "deactivate",
+                "activate"
+              ]
+            }
+          }
+        },
+        "Text"
+      ]
+    },
+    "nullable": [
+      null
+    ]
+  },
+  "hash": "07914ebd13a3e130bdb96fc448d75d807d2e4a1ba28159c2af2637620171861c"
+}

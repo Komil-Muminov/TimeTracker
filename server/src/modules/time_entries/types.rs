@@ -3,8 +3,6 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
-use crate::shared::filter::PeriodFilterQuery;
-use crate::shared::pagination::PageQuery;
 use crate::shared::validation::{
     IdRule, TextRule, optional_datetime, required_datetime, required_id, required_text,
 };
@@ -131,12 +129,4 @@ impl UpdateTimeEntryDto {
             end_time: optional_datetime(self.end_time)?,
         })
     }
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct TimeEntrySearchQuery {
-    #[serde(flatten)]
-    pub period: PeriodFilterQuery,
-    #[serde(flatten)]
-    pub page: PageQuery,
 }

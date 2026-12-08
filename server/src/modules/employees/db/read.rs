@@ -13,14 +13,31 @@ pub async fn search(executor: impl PgExecutor<'_>, filter: &EmployeeFilter) -> s
         LEFT JOIN users u ON u.employee_id = e.id
         WHERE ($1 OR e.deactivated_at IS NULL)
           AND ($2::uuid IS NULL OR e.id = $2)
-          AND ($3::text IS NULL OR e.name ILIKE $3 OR e.position ILIKE $3
-               OR e.department ILIKE $3 OR u.login ILIKE $3)
-        ORDER BY (e.deactivated_at IS NOT NULL), e.created_at DESC, e.id
-        LIMIT $4 OFFSET $5
+          AND ($3::text IS NULL OR e.name ILIKE $3)
+          AND ($4::text IS NULL OR e.department ILIKE $4)
+          AND ($5::text IS NULL OR e.position ILIKE $5)
+          AND ($6::text IS NULL OR u.login ILIKE $6)
+        ORDER BY
+          (e.deactivated_at IS NOT NULL),
+          CASE WHEN $7 = 'createdAt' AND $8 = 'asc' THEN e.created_at END ASC,
+          CASE WHEN $7 = 'createdAt' AND $8 = 'desc' THEN e.created_at END DESC,
+          CASE WHEN $7 = 'name' AND $8 = 'asc' THEN e.name END ASC,
+          CASE WHEN $7 = 'name' AND $8 = 'desc' THEN e.name END DESC,
+          CASE WHEN $7 = 'department' AND $8 = 'asc' THEN e.department END ASC,
+          CASE WHEN $7 = 'department' AND $8 = 'desc' THEN e.department END DESC,
+          CASE WHEN $7 = 'position' AND $8 = 'asc' THEN e.position END ASC,
+          CASE WHEN $7 = 'position' AND $8 = 'desc' THEN e.position END DESC,
+          e.id
+        LIMIT $9 OFFSET $10
         "#,
         filter.include_inactive,
         filter.own_id,
-        filter.search,
+        filter.name,
+        filter.department,
+        filter.position,
+        filter.login,
+        filter.sorting.key_name(),
+        filter.sorting.order_name(),
         filter.pagination.limit(),
         filter.pagination.offset(),
     )
@@ -36,12 +53,17 @@ pub async fn count(executor: impl PgExecutor<'_>, filter: &EmployeeFilter) -> sq
         LEFT JOIN users u ON u.employee_id = e.id
         WHERE ($1 OR e.deactivated_at IS NULL)
           AND ($2::uuid IS NULL OR e.id = $2)
-          AND ($3::text IS NULL OR e.name ILIKE $3 OR e.position ILIKE $3
-               OR e.department ILIKE $3 OR u.login ILIKE $3)
+          AND ($3::text IS NULL OR e.name ILIKE $3)
+          AND ($4::text IS NULL OR e.department ILIKE $4)
+          AND ($5::text IS NULL OR e.position ILIKE $5)
+          AND ($6::text IS NULL OR u.login ILIKE $6)
         "#,
         filter.include_inactive,
         filter.own_id,
-        filter.search,
+        filter.name,
+        filter.department,
+        filter.position,
+        filter.login,
     )
     .fetch_one(executor)
     .await
