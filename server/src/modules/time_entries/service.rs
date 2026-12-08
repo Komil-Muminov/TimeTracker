@@ -2,7 +2,7 @@ use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::db;
-use super::types::{ManualEntryDto, StartTimerDto, TimeEntry, TimeEntryStatus};
+use super::types::{ManualEntryDto, StartTimerDto, TimeEntry, TimeEntryChanges, TimeEntryStatus, UpdateTimeEntryDto};
 use crate::error::{AppError, AppResult};
 use crate::modules::auth::CurrentUser;
 use crate::modules::employees;
@@ -12,6 +12,10 @@ const EMPLOYEE_NOT_FOUND_MESSAGE: &str = "Указанный сотрудник 
 const ENTRY_NOT_FOUND_MESSAGE: &str = "Запись таймера не найдена";
 const ENTRY_NOT_FOUND_FOR_DELETE_MESSAGE: &str = "Запись не найдена для удаления";
 const ALREADY_STOPPED_MESSAGE: &str = "Этот таймер уже был остановлен ранее";
+const RUNNING_TIME_LOCKED_MESSAGE: &str = "У активного таймера можно изменить только описание задачи";
+const COMPLETED_TIME_REQUIRED_MESSAGE: &str = "Укажите время начала и окончания";
+const END_BEFORE_START_MESSAGE: &str = "Время окончания должно быть позже времени начала";
+const ENTRY_CHANGED_MESSAGE: &str = "Запись изменилась, обновите страницу и повторите";
 const ALREADY_RUNNING_MESSAGE: &str = "У сотрудника уже запущен таймер. Завершите текущий таймер перед запуском нового.";
 
 pub async fn start(pool: &PgPool, user: &CurrentUser, dto: StartTimerDto) -> AppResult<TimeEntry> {
@@ -50,6 +54,34 @@ pub async fn stop(pool: &PgPool, user: &CurrentUser, id: Uuid) -> AppResult<Time
     db::stop(pool, id)
         .await?
         .ok_or_else(|| AppError::conflict(ALREADY_STOPPED_MESSAGE))
+}
+
+pub async fn update(
+    pool: &PgPool,
+    user: &CurrentUser,
+    id: Uuid,
+    dto: UpdateTimeEntryDto,
+) -> AppResult<TimeEntry> {
+    let changes = dto.validate()?;
+    let entry = db::find_by_id(pool, id)
+        .await?
+        .ok_or_else(|| AppError::not_found(ENTRY_NOT_FOUND_MESSAGE))?;
+    user.ensure_can_act_for(entry.employee_id)?;
+    ensure_time_changes_allowed(entry.status, &changes)?;
+
+    db::update(pool, id, entry.status, &changes)
+        .await?
+        .ok_or_else(|| AppError::conflict(ENTRY_CHANGED_MESSAGE))
+}
+
+fn ensure_time_changes_allowed(status: TimeEntryStatus, changes: &TimeEntryChanges) -> AppResult<()> {
+    match (status, changes.start_time, changes.end_time) {
+        (TimeEntryStatus::Running, None, None) => Ok(()),
+        (TimeEntryStatus::Running, _, _) => Err(AppError::validation(RUNNING_TIME_LOCKED_MESSAGE)),
+        (TimeEntryStatus::Completed, Some(start), Some(end)) if end > start => Ok(()),
+        (TimeEntryStatus::Completed, Some(_), Some(_)) => Err(AppError::validation(END_BEFORE_START_MESSAGE)),
+        (TimeEntryStatus::Completed, _, _) => Err(AppError::validation(COMPLETED_TIME_REQUIRED_MESSAGE)),
+    }
 }
 
 pub async fn create_manual(pool: &PgPool, user: &CurrentUser, dto: ManualEntryDto) -> AppResult<TimeEntry> {

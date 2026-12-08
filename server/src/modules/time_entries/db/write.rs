@@ -1,8 +1,7 @@
 use sqlx::PgExecutor;
 use uuid::Uuid;
 
-use super::types::{NewManualEntry, NewTimer, TimeEntry, TimeEntryStatus};
-use crate::shared::filter::PeriodFilter;
+use super::super::types::{NewManualEntry, NewTimer, TimeEntry, TimeEntryChanges, TimeEntryStatus};
 
 pub async fn insert_running(executor: impl PgExecutor<'_>, timer: &NewTimer) -> sqlx::Result<TimeEntry> {
     sqlx::query_as!(
@@ -52,78 +51,6 @@ pub async fn insert_completed(executor: impl PgExecutor<'_>, entry: &NewManualEn
     .await
 }
 
-pub async fn find_by_id(executor: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<Option<TimeEntry>> {
-    sqlx::query_as!(
-        TimeEntry,
-        r#"
-        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,
-               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at
-        FROM time_entries t
-        JOIN employees e ON e.id = t.employee_id
-        WHERE t.id = $1
-        "#,
-        id,
-    )
-    .fetch_optional(executor)
-    .await
-}
-
-pub async fn find_running_by_employee(
-    executor: impl PgExecutor<'_>,
-    employee_id: Uuid,
-) -> sqlx::Result<Option<TimeEntry>> {
-    sqlx::query_as!(
-        TimeEntry,
-        r#"
-        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,
-               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at
-        FROM time_entries t
-        JOIN employees e ON e.id = t.employee_id
-        WHERE t.employee_id = $1 AND t.status = 'running'
-        "#,
-        employee_id,
-    )
-    .fetch_optional(executor)
-    .await
-}
-
-pub async fn find_all_running(executor: impl PgExecutor<'_>) -> sqlx::Result<Vec<TimeEntry>> {
-    sqlx::query_as!(
-        TimeEntry,
-        r#"
-        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,
-               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at
-        FROM time_entries t
-        JOIN employees e ON e.id = t.employee_id
-        WHERE t.status = 'running'
-        ORDER BY t.start_time DESC
-        "#,
-    )
-    .fetch_all(executor)
-    .await
-}
-
-pub async fn search(executor: impl PgExecutor<'_>, filter: &PeriodFilter) -> sqlx::Result<Vec<TimeEntry>> {
-    sqlx::query_as!(
-        TimeEntry,
-        r#"
-        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,
-               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at
-        FROM time_entries t
-        JOIN employees e ON e.id = t.employee_id
-        WHERE ($1::uuid IS NULL OR t.employee_id = $1)
-          AND ($2::timestamptz IS NULL OR t.start_time >= $2)
-          AND ($3::timestamptz IS NULL OR t.start_time <= $3)
-        ORDER BY t.start_time DESC
-        "#,
-        filter.employee_id,
-        filter.start_date,
-        filter.end_date,
-    )
-    .fetch_all(executor)
-    .await
-}
-
 pub async fn stop(executor: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<Option<TimeEntry>> {
     sqlx::query_as!(
         TimeEntry,
@@ -142,6 +69,40 @@ pub async fn stop(executor: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<Optio
         JOIN employees e ON e.id = u.employee_id
         "#,
         id,
+    )
+    .fetch_optional(executor)
+    .await
+}
+
+pub async fn update(
+    executor: impl PgExecutor<'_>,
+    id: Uuid,
+    expected_status: TimeEntryStatus,
+    changes: &TimeEntryChanges,
+) -> sqlx::Result<Option<TimeEntry>> {
+    sqlx::query_as!(
+        TimeEntry,
+        r#"
+        WITH updated AS (
+            UPDATE time_entries
+            SET task_description = $3,
+                start_time = COALESCE($4, start_time),
+                end_time = CASE WHEN status = 'completed' THEN COALESCE($5, end_time) ELSE end_time END
+            WHERE id = $1 AND status = $2
+            RETURNING *
+        )
+        SELECT u.id AS "id!", u.employee_id AS "employee_id!", e.name AS "employee_name!",
+               u.task_description AS "task_description!", u.start_time AS "start_time!",
+               u.end_time, u.duration_seconds AS "duration_seconds!",
+               u.status AS "status!: TimeEntryStatus", u.created_at AS "created_at!"
+        FROM updated u
+        JOIN employees e ON e.id = u.employee_id
+        "#,
+        id,
+        expected_status as TimeEntryStatus,
+        changes.task_description,
+        changes.start_time,
+        changes.end_time,
     )
     .fetch_optional(executor)
     .await

@@ -10,6 +10,7 @@ const ALGORITHM: Algorithm = Algorithm::HS256;
 #[derive(Debug, Serialize, Deserialize)]
 struct Claims {
     sub: Uuid,
+    ver: i32,
     iat: i64,
     exp: i64,
 }
@@ -37,10 +38,11 @@ impl JwtKeys {
         self.ttl
     }
 
-    pub fn issue(&self, user_id: Uuid) -> AppResult<String> {
+    pub fn issue(&self, user_id: Uuid, session_version: i32) -> AppResult<String> {
         let now = Utc::now();
         let claims = Claims {
             sub: user_id,
+            ver: session_version,
             iat: now.timestamp(),
             exp: (now + self.ttl).timestamp(),
         };
@@ -48,9 +50,9 @@ impl JwtKeys {
             .map_err(|err| AppError::internal(format!("не удалось выпустить JWT: {err}")))
     }
 
-    pub fn verify(&self, token: &str) -> Option<Uuid> {
+    pub fn verify(&self, token: &str) -> Option<(Uuid, i32)> {
         decode::<Claims>(token, &self.decoding, &self.validation)
             .ok()
-            .map(|data| data.claims.sub)
+            .map(|data| (data.claims.sub, data.claims.ver))
     }
 }

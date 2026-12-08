@@ -1,3 +1,4 @@
+import { IUpdateTimeEntryDto } from '@/entities/time-entry';
 import { IPeriodFilterValue } from '@/features/period-filter';
 
 export interface ITimeEntriesWidgetProps {
@@ -5,3 +6,5 @@ export interface ITimeEntriesWidgetProps {
 }
 
 export type TEntriesFilterState = IPeriodFilterValue;
+
+export type TUpdateEntryVariables = IUpdateTimeEntryDto & { id: string };

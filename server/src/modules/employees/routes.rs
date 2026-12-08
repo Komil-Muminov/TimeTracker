@@ -1,12 +1,12 @@
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::middleware::from_fn;
-use axum::routing::{delete, get, post};
+use axum::routing::{delete, get, patch, post};
 use axum::{Json, Router};
 use uuid::Uuid;
 
 use super::service;
-use super::types::{CreateEmployeeDto, Employee};
+use super::types::{EmployeeDto, Employee};
 use crate::error::AppResult;
 use crate::modules::auth::{CurrentUser, require_admin};
 use crate::shared::extract::{AppJson, AppPath};
@@ -16,6 +16,7 @@ use crate::state::AppState;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/create", post(create_employee))
+        .route("/update/{id}", patch(update_employee))
         .route("/delete/{id}", delete(delete_employee))
         .route_layer(from_fn(require_admin))
         .route("/search", get(search_employees))
@@ -30,10 +31,18 @@ async fn search_employees(
 
 async fn create_employee(
     State(state): State<AppState>,
-    AppJson(dto): AppJson<CreateEmployeeDto>,
+    AppJson(dto): AppJson<EmployeeDto>,
 ) -> AppResult<(StatusCode, Json<Employee>)> {
     let employee = service::create(&state.db, dto).await?;
     Ok((StatusCode::CREATED, Json(employee)))
+}
+
+async fn update_employee(
+    State(state): State<AppState>,
+    AppPath(id): AppPath<Uuid>,
+    AppJson(dto): AppJson<EmployeeDto>,
+) -> AppResult<Json<Employee>> {
+    Ok(Json(service::update(&state.db, id, dto).await?))
 }
 
 async fn delete_employee(

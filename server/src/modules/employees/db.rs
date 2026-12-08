@@ -19,6 +19,24 @@ pub async fn insert(executor: impl PgExecutor<'_>, new: &NewEmployee) -> sqlx::R
     .await
 }
 
+pub async fn update(executor: impl PgExecutor<'_>, id: Uuid, changes: &NewEmployee) -> sqlx::Result<Option<Employee>> {
+    sqlx::query_as!(
+        Employee,
+        r#"
+        UPDATE employees
+        SET name = $2, position = $3, department = $4
+        WHERE id = $1
+        RETURNING id, name, position, department, NULL::text AS "login?", created_at
+        "#,
+        id,
+        changes.name,
+        changes.position,
+        changes.department,
+    )
+    .fetch_optional(executor)
+    .await
+}
+
 pub async fn find_all(executor: impl PgExecutor<'_>) -> sqlx::Result<Vec<Employee>> {
     sqlx::query_as!(
         Employee,

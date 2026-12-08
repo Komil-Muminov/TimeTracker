@@ -14,3 +14,11 @@ export interface ICreateEmployeeDto {
   login: string;
   password: string;
 }
+
+export interface IUpdateEmployeeDto {
+  name: string;
+  position: string;
+  department: string;
+  login?: string;
+  password?: string;
+}

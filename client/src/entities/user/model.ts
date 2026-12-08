@@ -17,3 +17,8 @@ export interface ILoginDto {
   login: string;
   password: string;
 }
+
+export interface IUpdatePasswordDto {
+  currentPassword: string;
+  newPassword: string;
+}

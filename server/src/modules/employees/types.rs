@@ -35,7 +35,7 @@ pub struct Employee {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct CreateEmployeeDto {
+pub struct EmployeeDto {
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
@@ -55,7 +55,7 @@ pub struct NewEmployee {
     pub department: String,
 }
 
-impl CreateEmployeeDto {
+impl EmployeeDto {
     pub fn validate(self) -> AppResult<(NewEmployee, CredentialsDto)> {
         let employee = NewEmployee {
             name: required_text(self.name, &NAME_RULE)?,

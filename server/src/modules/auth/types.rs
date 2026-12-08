@@ -1,5 +1,3 @@
-use axum::extract::FromRequestParts;
-use axum::http::request::Parts;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -10,7 +8,6 @@ pub const UNAUTHORIZED_MESSAGE: &str = "Требуется авторизаци�
 pub const FORBIDDEN_MESSAGE: &str = "Недостаточно прав для выполнения операции";
 const LOGIN_MIN_LEN: usize = 3;
 const PASSWORD_MIN_LEN: usize = 8;
-const LOGIN_FORMAT_MESSAGE: &str = "Логин может содержать только латиницу, цифры и символы . _ -";
 const LOGIN_RULE: TextRule = TextRule {
     label: "Логин",
     max_len: 50,
@@ -20,6 +17,16 @@ const PASSWORD_RULE: TextRule = TextRule {
     label: "Пароль",
     max_len: 128,
     required_message: "Пароль обязателен",
+};
+const CURRENT_PASSWORD_RULE: TextRule = TextRule {
+    label: "Текущий пароль",
+    max_len: 128,
+    required_message: "Укажите текущий пароль",
+};
+const NEW_PASSWORD_RULE: TextRule = TextRule {
+    label: "Новый пароль",
+    max_len: 128,
+    required_message: "Укажите новый пароль",
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, sqlx::Type)]
@@ -38,12 +45,20 @@ pub struct CurrentUser {
     pub role: UserRole,
     pub employee_id: Option<Uuid>,
     pub employee_name: Option<String>,
+    #[serde(skip)]
+    pub session_version: i32,
 }
 
 #[derive(Debug)]
 pub struct StoredCredentials {
     pub id: Uuid,
     pub password_hash: String,
+}
+
+#[derive(Debug)]
+pub struct EmployeeAccount {
+    pub id: Uuid,
+    pub login: String,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -53,6 +68,15 @@ pub struct CredentialsDto {
     pub login: Option<String>,
     #[serde(default)]
     pub password: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdatePasswordDto {
+    #[serde(default)]
+    pub current_password: Option<String>,
+    #[serde(default)]
+    pub new_password: Option<String>,
 }
 
 #[derive(Debug)]
@@ -67,6 +91,24 @@ pub struct HashedCredentials {
     pub password_hash: String,
 }
 
+#[derive(Debug)]
+pub struct AccessChanges {
+    pub login: Option<String>,
+    pub password: Option<String>,
+}
+
+#[derive(Debug)]
+pub struct HashedAccessChanges {
+    pub login: Option<String>,
+    pub password_hash: Option<String>,
+}
+
+#[derive(Debug)]
+pub struct PasswordChange {
+    pub current_password: String,
+    pub new_password: String,
+}
+
 impl CredentialsDto {
     pub fn validate_for_login(self) -> AppResult<Credentials> {
         Ok(Credentials {
@@ -76,62 +118,55 @@ impl CredentialsDto {
     }
 
     pub fn validate_for_create(self) -> AppResult<Credentials> {
-        let credentials = self.validate_for_login()?;
-        let login_len = credentials.login.chars().count();
-        let is_login_format_valid = credentials
-            .login
-            .chars()
-            .all(|symbol| symbol.is_ascii_alphanumeric() || matches!(symbol, '.' | '_' | '-'));
+        let Credentials { login, password } = self.validate_for_login()?;
+        Ok(Credentials {
+            login: validate_login_format(login)?,
+            password: validate_password_strength(password)?,
+        })
+    }
 
-        if login_len < LOGIN_MIN_LEN || !is_login_format_valid {
-            return Err(AppError::validation(format!(
-                "{LOGIN_FORMAT_MESSAGE}, длина от {LOGIN_MIN_LEN} символов"
-            )));
-        }
-        if credentials.password.chars().count() < PASSWORD_MIN_LEN {
-            return Err(AppError::validation(format!(
-                "Пароль должен быть не короче {PASSWORD_MIN_LEN} символов"
-            )));
-        }
-        Ok(credentials)
+    pub fn validate_for_update(self) -> AppResult<AccessChanges> {
+        let login = non_blank(self.login)
+            .map(|raw| required_text(Some(raw), &LOGIN_RULE).and_then(validate_login_format))
+            .transpose()?;
+        let password = non_blank(self.password)
+            .map(|raw| required_text(Some(raw), &PASSWORD_RULE).and_then(validate_password_strength))
+            .transpose()?;
+        Ok(AccessChanges { login, password })
     }
 }
 
-impl CurrentUser {
-    pub fn is_admin(&self) -> bool {
-        self.role == UserRole::Admin
-    }
-
-    pub fn scoped_employee(&self, requested: Option<Uuid>) -> AppResult<Option<Uuid>> {
-        match self.role {
-            UserRole::Admin => Ok(requested),
-            UserRole::Employee => {
-                let own = self.own_employee_id()?;
-                match requested {
-                    Some(id) if id != own => Err(AppError::forbidden(FORBIDDEN_MESSAGE)),
-                    _ => Ok(Some(own)),
-                }
-            }
-        }
-    }
-
-    pub fn ensure_can_act_for(&self, employee_id: Uuid) -> AppResult<()> {
-        self.scoped_employee(Some(employee_id)).map(|_| ())
-    }
-
-    fn own_employee_id(&self) -> AppResult<Uuid> {
-        self.employee_id.ok_or_else(|| AppError::forbidden(FORBIDDEN_MESSAGE))
+impl UpdatePasswordDto {
+    pub fn validate(self) -> AppResult<PasswordChange> {
+        Ok(PasswordChange {
+            current_password: required_text(self.current_password, &CURRENT_PASSWORD_RULE)?,
+            new_password: required_text(self.new_password, &NEW_PASSWORD_RULE)
+                .and_then(validate_password_strength)?,
+        })
     }
 }
 
-impl<S: Send + Sync> FromRequestParts<S> for CurrentUser {
-    type Rejection = AppError;
-
-    async fn from_request_parts(parts: &mut Parts, _state: &S) -> Result<Self, Self::Rejection> {
-        parts
-            .extensions
-            .get::<CurrentUser>()
-            .cloned()
-            .ok_or_else(|| AppError::unauthorized(UNAUTHORIZED_MESSAGE))
+fn validate_login_format(login: String) -> AppResult<String> {
+    let is_format_valid = login
+        .chars()
+        .all(|symbol| symbol.is_ascii_alphanumeric() || matches!(symbol, '.' | '_' | '-'));
+    match is_format_valid && login.chars().count() >= LOGIN_MIN_LEN {
+        true => Ok(login),
+        false => Err(AppError::validation(format!(
+            "Логин может содержать только латиницу, цифры и символы . _ -, длина от {LOGIN_MIN_LEN} символов"
+        ))),
     }
+}
+
+fn validate_password_strength(password: String) -> AppResult<String> {
+    match password.chars().count() >= PASSWORD_MIN_LEN {
+        true => Ok(password),
+        false => Err(AppError::validation(format!(
+            "Пароль должен быть не короче {PASSWORD_MIN_LEN} символов"
+        ))),
+    }
+}
+
+fn non_blank(value: Option<String>) -> Option<String> {
+    value.filter(|raw| !raw.trim().is_empty())
 }

@@ -1,4 +1,9 @@
-export type TTimeEntryStatus = 'running' | 'completed';
+export const TimeEntryStatuses = {
+  RUNNING: 'running',
+  COMPLETED: 'completed'
+} as const;
+
+export type TTimeEntryStatus = (typeof TimeEntryStatuses)[keyof typeof TimeEntryStatuses];
 
 export interface ITimeEntry {
   id: string;
@@ -28,4 +33,10 @@ export interface ITimeEntryFilter {
   employeeId?: string;
   startDate?: string;
   endDate?: string;
+}
+
+export interface IUpdateTimeEntryDto {
+  taskDescription: string;
+  startTime?: string;
+  endTime?: string;
 }

@@ -1,22 +1,33 @@
 import { Button, Form, Modal } from 'antd';
-import React, { useCallback } from 'react';
-import { IEmployeeCreateProps, TEmployeeFormState } from './model';
+import React, { useCallback, useMemo } from 'react';
+import { IEmployeeFormProps, IEmployeeFormValues } from './model';
 import { RenderEmployeeFields } from './ui/renderFields';
 
-export const EmployeeCreateModal: React.FC<IEmployeeCreateProps> = ({
+export const EmployeeFormModal: React.FC<IEmployeeFormProps> = ({
   isOpen,
   isSubmitting,
+  employee,
   onClose,
   onSubmit
 }) => {
-  const [form] = Form.useForm<TEmployeeFormState>();
+  const [form] = Form.useForm<IEmployeeFormValues>();
+  const isEditMode = Boolean(employee);
+
+  const initialValues = useMemo<Partial<IEmployeeFormValues>>(
+    () => ({
+      name: employee?.name,
+      position: employee?.position,
+      department: employee?.department,
+      login: employee?.login ?? undefined
+    }),
+    [employee]
+  );
 
   const handleFinish = useCallback(
-    (values: TEmployeeFormState) => {
+    (values: IEmployeeFormValues) => {
       onSubmit(values);
-      form.resetFields();
     },
-    [onSubmit, form]
+    [onSubmit]
   );
 
   const handleCancel = useCallback(() => {
@@ -26,7 +37,7 @@ export const EmployeeCreateModal: React.FC<IEmployeeCreateProps> = ({
 
   return (
     <Modal
-      title="Добавление нового сотрудника"
+      title={isEditMode ? 'Редактирование сотрудника' : 'Добавление нового сотрудника'}
       open={isOpen}
       onCancel={handleCancel}
       footer={null}
@@ -35,12 +46,15 @@ export const EmployeeCreateModal: React.FC<IEmployeeCreateProps> = ({
       className="employee-modal__wrapper"
     >
       <Form
+        key={employee?.id ?? 'create'}
         form={form}
         layout="vertical"
+        initialValues={initialValues}
         onFinish={handleFinish}
+        preserve={false}
         className="employee-modal__form mt-4!"
       >
-        <RenderEmployeeFields />
+        <RenderEmployeeFields isEditMode={isEditMode} />
         <div className="employee-modal__actions flex! justify-end! gap-3! mt-6!">
           <Button onClick={handleCancel}>Отмена</Button>
           <Button
@@ -49,7 +63,7 @@ export const EmployeeCreateModal: React.FC<IEmployeeCreateProps> = ({
             loading={isSubmitting}
             className="bg-sky-600! hover:bg-sky-700!"
           >
-            Добавить
+            {isEditMode ? 'Сохранить' : 'Добавить'}
           </Button>
         </div>
       </Form>

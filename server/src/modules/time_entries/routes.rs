@@ -6,7 +6,7 @@ use axum::{Json, Router};
 use uuid::Uuid;
 
 use super::service;
-use super::types::{ManualEntryDto, StartTimerDto, TimeEntry};
+use super::types::{ManualEntryDto, StartTimerDto, TimeEntry, UpdateTimeEntryDto};
 use crate::error::AppResult;
 use crate::modules::auth::{CurrentUser, require_admin};
 use crate::shared::extract::{AppJson, AppPath, AppQuery};
@@ -23,6 +23,7 @@ pub fn router() -> Router<AppState> {
         .route("/start", post(start_timer))
         .route("/stop/{id}", patch(stop_timer))
         .route("/manual-create", post(create_manual_entry))
+        .route("/update/{id}", patch(update_entry))
 }
 
 async fn search_entries(
@@ -64,6 +65,15 @@ async fn create_manual_entry(
 ) -> AppResult<(StatusCode, Json<TimeEntry>)> {
     let entry = service::create_manual(&state.db, &user, dto).await?;
     Ok((StatusCode::CREATED, Json(entry)))
+}
+
+async fn update_entry(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    AppPath(id): AppPath<Uuid>,
+    AppJson(dto): AppJson<UpdateTimeEntryDto>,
+) -> AppResult<Json<TimeEntry>> {
+    Ok(Json(service::update(&state.db, &user, id, dto).await?))
 }
 
 async fn delete_entry(

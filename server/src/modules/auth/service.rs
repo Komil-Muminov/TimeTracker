@@ -1,85 +1,78 @@
-use sqlx::{PgExecutor, PgPool};
+use std::net::IpAddr;
+
+use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::db;
-use super::types::{
-    Credentials, CredentialsDto, CurrentUser, HashedCredentials, UNAUTHORIZED_MESSAGE, UserRole,
-};
-use crate::config::AdminBootstrap;
+use super::types::{CredentialsDto, CurrentUser, UNAUTHORIZED_MESSAGE, UpdatePasswordDto};
 use crate::error::{AppError, AppResult};
 use crate::shared::auth::password;
 use crate::state::AppState;
 
 const INVALID_CREDENTIALS_MESSAGE: &str = "Неверный логин или пароль";
-const LOGIN_TAKEN_MESSAGE: &str = "Пользователь с таким логином уже существует";
+const WRONG_CURRENT_PASSWORD_MESSAGE: &str = "Текущий пароль указан неверно";
+const SAME_PASSWORD_MESSAGE: &str = "Новый пароль должен отличаться от текущего";
 
-pub async fn login(state: &AppState, dto: CredentialsDto) -> AppResult<(CurrentUser, String)> {
+pub async fn login(state: &AppState, ip: IpAddr, dto: CredentialsDto) -> AppResult<(CurrentUser, String)> {
+    let throttle = &state.auth.login_throttle;
     let credentials = dto
         .validate_for_login()
         .map_err(|_| AppError::unauthorized(INVALID_CREDENTIALS_MESSAGE))?;
+    throttle.ensure_allowed(ip, &credentials.login)?;
+
     let stored = db::find_credentials(&state.db, &credentials.login).await?;
     let stored_hash = stored.as_ref().map(|record| record.password_hash.clone());
+    let is_valid = password::verify(credentials.password, stored_hash).await?;
 
-    let user_id = match password::verify(credentials.password, stored_hash).await? {
-        true => stored.map(|record| record.id),
-        false => None,
-    }
-    .ok_or_else(|| AppError::unauthorized(INVALID_CREDENTIALS_MESSAGE))?;
+    let Some(user_id) = stored.filter(|_| is_valid).map(|record| record.id) else {
+        throttle.register_failure(ip, &credentials.login);
+        return Err(AppError::unauthorized(INVALID_CREDENTIALS_MESSAGE));
+    };
+    throttle.reset(ip, &credentials.login);
 
-    let user = session_user(&state.db, user_id).await?;
-    let token = state.auth.jwt.issue(user.id)?;
+    let user = find_user(&state.db, user_id).await?;
+    let token = state.auth.jwt.issue(user.id, user.session_version)?;
     Ok((user, token))
 }
 
-pub async fn session_user(pool: &PgPool, user_id: Uuid) -> AppResult<CurrentUser> {
+pub async fn authenticate(pool: &PgPool, user_id: Uuid, session_version: i32) -> AppResult<CurrentUser> {
+    let user = find_user(pool, user_id).await?;
+    match user.session_version == session_version {
+        true => Ok(user),
+        false => Err(AppError::unauthorized(UNAUTHORIZED_MESSAGE)),
+    }
+}
+
+pub async fn update_own_password(
+    state: &AppState,
+    ip: IpAddr,
+    user: &CurrentUser,
+    dto: UpdatePasswordDto,
+) -> AppResult<String> {
+    let change = dto.validate()?;
+    let throttle = &state.auth.login_throttle;
+    throttle.ensure_allowed(ip, &user.login)?;
+
+    let stored_hash = db::find_password_hash(&state.db, user.id).await?;
+    if !password::verify(change.current_password.clone(), stored_hash).await? {
+        throttle.register_failure(ip, &user.login);
+        return Err(AppError::validation(WRONG_CURRENT_PASSWORD_MESSAGE));
+    }
+    throttle.reset(ip, &user.login);
+
+    if change.current_password == change.new_password {
+        return Err(AppError::validation(SAME_PASSWORD_MESSAGE));
+    }
+
+    let password_hash = password::hash(change.new_password).await?;
+    let session_version = db::update_password(&state.db, user.id, &password_hash)
+        .await?
+        .ok_or_else(|| AppError::unauthorized(UNAUTHORIZED_MESSAGE))?;
+    state.auth.jwt.issue(user.id, session_version)
+}
+
+async fn find_user(pool: &PgPool, user_id: Uuid) -> AppResult<CurrentUser> {
     db::find_session_user(pool, user_id)
         .await?
         .ok_or_else(|| AppError::unauthorized(UNAUTHORIZED_MESSAGE))
-}
-
-pub async fn prepare_credentials(dto: CredentialsDto) -> AppResult<HashedCredentials> {
-    let Credentials { login, password } = dto.validate_for_create()?;
-    Ok(HashedCredentials {
-        login,
-        password_hash: password::hash(password).await?,
-    })
-}
-
-pub async fn create_employee_user(
-    executor: impl PgExecutor<'_>,
-    employee_id: Uuid,
-    credentials: &HashedCredentials,
-) -> AppResult<()> {
-    db::insert(executor, credentials, UserRole::Employee, Some(employee_id))
-        .await
-        .map_err(map_login_conflict)
-}
-
-pub async fn ensure_admin(pool: &PgPool, bootstrap: Option<&AdminBootstrap>) -> AppResult<()> {
-    if db::admin_exists(pool).await? {
-        return Ok(());
-    }
-    let Some(bootstrap) = bootstrap else {
-        tracing::warn!("администратор не создан: задайте ADMIN_LOGIN и ADMIN_PASSWORD в .env");
-        return Ok(());
-    };
-
-    let dto = CredentialsDto {
-        login: Some(bootstrap.login.clone()),
-        password: Some(bootstrap.password.clone()),
-    };
-    let credentials = prepare_credentials(dto).await?;
-    db::insert(pool, &credentials, UserRole::Admin, None)
-        .await
-        .map_err(map_login_conflict)?;
-    tracing::info!(login = %credentials.login, "создан администратор");
-    Ok(())
-}
-
-fn map_login_conflict(err: sqlx::Error) -> AppError {
-    let app_error = AppError::from(err);
-    match app_error.is_unique_violation() {
-        true => AppError::conflict(LOGIN_TAKEN_MESSAGE),
-        false => app_error,
-    }
 }

@@ -1,22 +1,26 @@
-import { PlusOutlined } from '@ant-design/icons';
-import { App, Button, Table } from 'antd';
+import { App, Table } from 'antd';
 import React, { useCallback, useMemo, useState } from 'react';
 import { IEmployee } from '@/entities/employee';
-import { ICreateManualEntryDto, ITimeEntry } from '@/entities/time-entry';
+import { ICreateManualEntryDto, ITimeEntry, IUpdateTimeEntryDto } from '@/entities/time-entry';
 import { isAdminUser, useCurrentUser } from '@/entities/user';
 import { IPeriodFilterValue, PeriodFilter } from '@/features/period-filter';
+import { TimeEntryEditModal } from '@/features/time-entry-edit';
 import { TimeEntryManualModal } from '@/features/time-entry-manual';
 import { useGetQuery, useMutationQuery } from '@/shared/api';
 import { ApiRoutes, CacheKeys } from '@/shared/config';
 import { EmptyState, If } from '@/shared/ui';
 import { createTimeEntryColumns } from './lib';
-import { ITimeEntriesWidgetProps, TEntriesFilterState } from './model';
+import { ITimeEntriesWidgetProps, TEntriesFilterState, TUpdateEntryVariables } from './model';
+import { RenderEntriesTopBar } from './ui/renderJSX';
+
+const ENTRY_CACHE_KEYS = [CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY];
 
 export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className = '' }) => {
   const { message } = App.useApp();
   const canDelete = isAdminUser(useCurrentUser());
   const [filter, setFilter] = useState<TEntriesFilterState>({});
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
+  const [editingEntry, setEditingEntry] = useState<ITimeEntry | null>(null);
 
   const { data: employees = [] } = useGetQuery<IEmployee[]>({
     key: CacheKeys.EMPLOYEES,
@@ -26,90 +30,72 @@ export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className
   const { data: entries = [], isLoading } = useGetQuery<ITimeEntry[]>({
     key: [CacheKeys.TIME_ENTRIES, filter],
     url: ApiRoutes.TIME_ENTRIES_SEARCH,
-    params: {
-      employeeId: filter.employeeId,
-      startDate: filter.startDate,
-      endDate: filter.endDate
-    }
+    params: { employeeId: filter.employeeId, startDate: filter.startDate, endDate: filter.endDate }
   });
 
-  const { mutate: createManual, isPending: isCreatingManual } = useMutationQuery<
-    ITimeEntry,
-    ICreateManualEntryDto
-  >({
+  const { mutate: createManual, isPending: isCreatingManual } = useMutationQuery<ITimeEntry, ICreateManualEntryDto>({
     url: ApiRoutes.TIME_ENTRIES_MANUAL_CREATE,
     method: 'POST',
-    invalidateKeys: [CacheKeys.TIME_ENTRIES, CacheKeys.REPORTS_SUMMARY],
+    invalidateKeys: ENTRY_CACHE_KEYS,
     onSuccess: () => {
       message.success('Запись времени успешно сохранена');
       setIsManualModalOpen(false);
     },
-    onError: (err) => {
-      message.error(err.message || 'Ошибка сохранения записи');
-    }
+    onError: (err) => message.error(err.message || 'Ошибка сохранения записи')
+  });
+
+  const { mutate: updateEntry, isPending: isUpdating } = useMutationQuery<ITimeEntry, TUpdateEntryVariables>({
+    url: ({ id }) => ApiRoutes.TIME_ENTRIES_UPDATE(id),
+    method: 'PATCH',
+    invalidateKeys: ENTRY_CACHE_KEYS,
+    onSuccess: () => {
+      message.success('Запись обновлена');
+      setEditingEntry(null);
+    },
+    onError: (err) => message.error(err.message || 'Ошибка обновления записи')
   });
 
   const { mutate: deleteEntry } = useMutationQuery<void, string>({
     url: (id) => ApiRoutes.TIME_ENTRIES_DELETE(id),
     method: 'DELETE',
-    invalidateKeys: [CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY],
-    onSuccess: () => {
-      message.success('Запись успешно удалена');
-    },
-    onError: (err) => {
-      message.error(err.message || 'Ошибка удаления записи');
-    }
+    invalidateKeys: ENTRY_CACHE_KEYS,
+    onSuccess: () => message.success('Запись успешно удалена'),
+    onError: (err) => message.error(err.message || 'Ошибка удаления записи')
   });
 
-  const handleDelete = useCallback(
-    (id: string) => {
-      deleteEntry(id);
+  const handleDelete = useCallback((id: string) => deleteEntry(id), [deleteEntry]);
+
+  const handleEdit = useCallback((entry: ITimeEntry) => setEditingEntry(entry), []);
+
+  const handleCloseEdit = useCallback(() => setEditingEntry(null), []);
+
+  const handleSubmitEdit = useCallback(
+    (dto: IUpdateTimeEntryDto) => {
+      if (editingEntry) {
+        updateEntry({ id: editingEntry.id, ...dto });
+      }
     },
-    [deleteEntry]
+    [editingEntry, updateEntry]
   );
 
-  const handleResetFilter = useCallback(() => {
-    setFilter({});
-  }, []);
+  const handleOpenManual = useCallback(() => setIsManualModalOpen(true), []);
 
-  const columns = useMemo(() => {
-    return createTimeEntryColumns({ canDelete, onDelete: handleDelete });
-  }, [canDelete, handleDelete]);
+  const handleCloseManual = useCallback(() => setIsManualModalOpen(false), []);
+
+  const handleFilterChange = useCallback((value: IPeriodFilterValue) => setFilter(value), []);
+
+  const handleResetFilter = useCallback(() => setFilter({}), []);
+
+  const columns = useMemo(
+    () => createTimeEntryColumns({ canDelete, onEdit: handleEdit, onDelete: handleDelete }),
+    [canDelete, handleEdit, handleDelete]
+  );
 
   return (
     <div className={`time-entries-widget__wrapper flex! flex-col! gap-5! ${className}`}>
-      <div className="time-entries-widget__top-bar flex! flex-col! sm:flex-row! sm:items-center! justify-between! gap-4!">
-        <div>
-          <div className="flex! items-center! gap-2!">
-            <h3 className="time-entries-widget__title text-lg! font-bold! text-slate-900! m-0!">
-              История и журнал записей времени
-            </h3>
-            <span className="text-xs! font-bold! text-sky-700! bg-sky-100! px-2.5! py-0.5! rounded-full!">
-              {entries.length}
-            </span>
-          </div>
-          <p className="time-entries-widget__sub text-xs! text-slate-500! mt-1! mb-0!">
-            Просмотр зафиксированных сессий сотрудников с фильтрацией по дате
-          </p>
-        </div>
+      <RenderEntriesTopBar count={entries.length} isAddDisabled={employees.length === 0} onAdd={handleOpenManual} />
 
-        <Button
-          type="default"
-          icon={<PlusOutlined />}
-          onClick={() => setIsManualModalOpen(true)}
-          disabled={employees.length === 0}
-          className="border-sky-300! text-sky-700! hover:bg-sky-50! font-medium! shadow-2xs!"
-        >
-          Внести вручную
-        </Button>
-      </div>
-
-      <PeriodFilter
-        employees={employees}
-        value={filter}
-        onChange={(val: IPeriodFilterValue) => setFilter(val)}
-        onReset={handleResetFilter}
-      />
+      <PeriodFilter employees={employees} value={filter} onChange={handleFilterChange} onReset={handleResetFilter} />
 
       <div className="time-entries-widget__table-box bg-white! rounded-2xl! border! border-slate-200/80! shadow-xs! overflow-hidden!">
         <If condition={!isLoading && entries.length === 0}>
@@ -136,8 +122,15 @@ export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className
         isOpen={isManualModalOpen}
         employees={employees}
         isSubmitting={isCreatingManual}
-        onClose={() => setIsManualModalOpen(false)}
+        onClose={handleCloseManual}
         onSubmit={createManual}
+      />
+
+      <TimeEntryEditModal
+        entry={editingEntry}
+        isSubmitting={isUpdating}
+        onClose={handleCloseEdit}
+        onSubmit={handleSubmitEdit}
       />
     </div>
   );

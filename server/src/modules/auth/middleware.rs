@@ -15,12 +15,12 @@ pub async fn auth_middleware(
     mut request: Request,
     next: Next,
 ) -> AppResult<Response> {
-    let user_id = jar
+    let (user_id, session_version) = jar
         .get(SESSION_COOKIE)
         .and_then(|cookie| state.auth.jwt.verify(cookie.value()))
         .ok_or_else(|| AppError::unauthorized(UNAUTHORIZED_MESSAGE))?;
 
-    let user = service::session_user(&state.db, user_id).await?;
+    let user = service::authenticate(&state.db, user_id, session_version).await?;
     request.extensions_mut().insert(user);
     Ok(next.run(request).await)
 }

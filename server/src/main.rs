@@ -6,6 +6,7 @@ mod shared;
 mod state;
 
 use std::error::Error;
+use std::net::SocketAddr;
 use std::process::ExitCode;
 use std::sync::Arc;
 
@@ -52,7 +53,7 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let listener = TcpListener::bind(config.socket_addr()).await?;
     tracing::info!("сервер запущен на http://{}", config.socket_addr());
 
-    axum::serve(listener, router)
+    axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
         .with_graceful_shutdown(shutdown_signal())
         .await?;
     Ok(())

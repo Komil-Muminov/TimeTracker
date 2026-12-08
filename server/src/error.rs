@@ -22,6 +22,8 @@ pub enum AppError {
     #[error("{0}")]
     Forbidden(String),
     #[error("{0}")]
+    TooManyRequests(String),
+    #[error("{0}")]
     Internal(String),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
@@ -55,6 +57,10 @@ impl AppError {
         Self::Forbidden(message.into())
     }
 
+    pub fn too_many_requests(message: impl Into<String>) -> Self {
+        Self::TooManyRequests(message.into())
+    }
+
     pub fn internal(details: impl Into<String>) -> Self {
         Self::Internal(details.into())
     }
@@ -75,6 +81,7 @@ impl AppError {
             Self::Conflict(message) => (StatusCode::CONFLICT, message),
             Self::Unauthorized(message) => (StatusCode::UNAUTHORIZED, message),
             Self::Forbidden(message) => (StatusCode::FORBIDDEN, message),
+            Self::TooManyRequests(message) => (StatusCode::TOO_MANY_REQUESTS, message),
             Self::Internal(details) => {
                 tracing::error!(error = %details, "внутренняя ошибка");
                 (StatusCode::INTERNAL_SERVER_ERROR, INTERNAL_ERROR_MESSAGE.to_owned())

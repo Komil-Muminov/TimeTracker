@@ -1,25 +1,22 @@
-import { DeleteOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
 import { Button, Popconfirm } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import React from 'react';
-import { ITimeEntry, StatusBadge } from '@/entities/time-entry';
+import { ITimeEntry, StatusBadge, TimeEntryStatuses } from '@/entities/time-entry';
 import { formatDateTime, formatDurationHuman } from '@/shared/lib';
-import { Tooltip } from '@/shared/ui';
+import { If, Tooltip } from '@/shared/ui';
 
 interface ICreateColumnsParams {
   canDelete: boolean;
+  onEdit: (entry: ITimeEntry) => void;
   onDelete: (id: string) => void;
 }
 
-const ACTIONS_COLUMN_KEY = 'actions';
-
 export const createTimeEntryColumns = ({
   canDelete,
+  onEdit,
   onDelete
-}: ICreateColumnsParams): ColumnsType<ITimeEntry> =>
-  buildTimeEntryColumns(onDelete).filter((column) => canDelete || column.key !== ACTIONS_COLUMN_KEY);
-
-const buildTimeEntryColumns = (onDelete: (id: string) => void): ColumnsType<ITimeEntry> => [
+}: ICreateColumnsParams): ColumnsType<ITimeEntry> => [
   {
     title: 'Сотрудник',
     dataIndex: 'employeeName',
@@ -58,7 +55,7 @@ const buildTimeEntryColumns = (onDelete: (id: string) => void): ColumnsType<ITim
     key: 'durationSeconds',
     render: (seconds: number, record: ITimeEntry) => (
       <span className="font-mono! font-bold! text-slate-700!">
-        {record.status === 'running' ? 'идёт отсчет...' : formatDurationHuman(seconds)}
+        {record.status === TimeEntryStatuses.RUNNING ? 'идёт отсчет...' : formatDurationHuman(seconds)}
       </span>
     )
   },
@@ -70,25 +67,32 @@ const buildTimeEntryColumns = (onDelete: (id: string) => void): ColumnsType<ITim
   },
   {
     title: 'Действия',
-    key: ACTIONS_COLUMN_KEY,
+    key: 'actions',
     align: 'right',
     render: (_: unknown, record: ITimeEntry) => (
-      <Popconfirm
-        title="Удалить запись?"
-        description="Вы уверены, что хотите удалить эту запись о времени?"
-        onConfirm={() => onDelete(record.id)}
-        okText="Да"
-        cancelText="Нет"
-      >
-        <Tooltip title="Удалить запись">
+      <div className="time-entries-table__actions flex! justify-end! items-center! gap-1!">
+        <Tooltip title="Редактировать запись">
           <Button
             type="text"
-            danger
-            icon={<DeleteOutlined />}
-            className="hover:bg-red-50!"
+            icon={<EditOutlined />}
+            onClick={() => onEdit(record)}
+            className="text-slate-500! hover:text-sky-600! hover:bg-sky-50!"
           />
         </Tooltip>
-      </Popconfirm>
+        <If condition={canDelete}>
+          <Popconfirm
+            title="Удалить запись?"
+            description="Вы уверены, что хотите удалить эту запись о времени?"
+            onConfirm={() => onDelete(record.id)}
+            okText="Да"
+            cancelText="Нет"
+          >
+            <Tooltip title="Удалить запись">
+              <Button type="text" danger icon={<DeleteOutlined />} className="hover:bg-red-50!" />
+            </Tooltip>
+          </Popconfirm>
+        </If>
+      </div>
     )
   }
 ];

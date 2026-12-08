@@ -1,8 +1,9 @@
-import { ClockCircleOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons';
+import { ClockCircleOutlined, KeyOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { App, Button } from 'antd';
-import React, { useCallback, useMemo } from 'react';
-import { isAdminUser, useCurrentUser } from '@/entities/user';
+import React, { useCallback, useMemo, useState } from 'react';
+import { isAdminUser, IUpdatePasswordDto, useCurrentUser } from '@/entities/user';
+import { PasswordChangeModal } from '@/features/password-change';
 import { replaceSessionCache, useMutationQuery } from '@/shared/api';
 import { ApiRoutes, AppRoutes } from '@/shared/config';
 import { Tooltip } from '@/shared/ui';
@@ -14,6 +15,7 @@ export const HeaderWidget: React.FC<IHeaderProps> = ({ currentPath, onNavigate }
   const queryClient = useQueryClient();
   const currentUser = useCurrentUser();
   const isAdmin = isAdminUser(currentUser);
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
   const navItems = useMemo(() => getVisibleNavItems(isAdmin), [isAdmin]);
 
@@ -28,9 +30,25 @@ export const HeaderWidget: React.FC<IHeaderProps> = ({ currentPath, onNavigate }
     }
   });
 
+  const { mutate: updatePassword, isPending: isUpdatingPassword } = useMutationQuery<unknown, IUpdatePasswordDto>({
+    url: ApiRoutes.AUTH_UPDATE_PASSWORD,
+    method: 'POST',
+    onSuccess: () => {
+      message.success('Пароль изменён');
+      setIsPasswordModalOpen(false);
+    },
+    onError: (err) => {
+      message.error(err.message || 'Не удалось сменить пароль');
+    }
+  });
+
   const handleLogout = useCallback(() => {
     logout();
   }, [logout]);
+
+  const handleOpenPasswordModal = useCallback(() => setIsPasswordModalOpen(true), []);
+
+  const handleClosePasswordModal = useCallback(() => setIsPasswordModalOpen(false), []);
 
   return (
     <header className="app-header__container bg-white! border-b! border-slate-200! sticky! top-0! z-50! shadow-xs!">
@@ -77,6 +95,14 @@ export const HeaderWidget: React.FC<IHeaderProps> = ({ currentPath, onNavigate }
               {currentUser ? RoleLabels[currentUser.role] : ''}
             </span>
           </div>
+          <Tooltip title="Сменить пароль">
+            <Button
+              type="text"
+              icon={<KeyOutlined />}
+              onClick={handleOpenPasswordModal}
+              className="app-header__password text-slate-500! hover:text-sky-600! hover:bg-sky-50!"
+            />
+          </Tooltip>
           <Tooltip title="Выйти">
             <Button
               type="text"
@@ -88,6 +114,13 @@ export const HeaderWidget: React.FC<IHeaderProps> = ({ currentPath, onNavigate }
           </Tooltip>
         </div>
       </div>
+
+      <PasswordChangeModal
+        isOpen={isPasswordModalOpen}
+        isSubmitting={isUpdatingPassword}
+        onClose={handleClosePasswordModal}
+        onSubmit={updatePassword}
+      />
     </header>
   );
 };
