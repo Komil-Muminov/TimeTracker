@@ -4,9 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "concurrently \"npm run dev:server\" \"npm run dev:client\"",
-    "dev:server": "npm --prefix server run dev",
+    "dev:server": "cargo run --manifest-path server/Cargo.toml",
     "dev:client": "npm --prefix client run dev",
-    "install:all": "npm install && npm --prefix server install && npm --prefix client install"
+    "db:up": "docker compose up -d postgres",
+    "db:down": "docker compose down",
+    "install:all": "npm install && npm --prefix client install"
   },
   "devDependencies": {
     "concurrently": "^9.1.2"

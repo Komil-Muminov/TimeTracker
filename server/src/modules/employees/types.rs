@@ -1,0 +1,60 @@
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+use crate::error::AppResult;
+use crate::shared::validation::{TextRule, required_text};
+
+const NAME_RULE: TextRule = TextRule {
+    label: "Имя",
+    max_len: 150,
+    required_message: "Имя сотрудника обязательно",
+};
+const POSITION_RULE: TextRule = TextRule {
+    label: "Должность",
+    max_len: 150,
+    required_message: "Должность сотрудника обязательна",
+};
+const DEPARTMENT_RULE: TextRule = TextRule {
+    label: "Отдел",
+    max_len: 150,
+    required_message: "Отдел сотрудника обязателен",
+};
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Employee {
+    pub id: Uuid,
+    pub name: String,
+    pub position: String,
+    pub department: String,
+    pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateEmployeeDto {
+    #[serde(default)]
+    pub name: Option<String>,
+    #[serde(default)]
+    pub position: Option<String>,
+    #[serde(default)]
+    pub department: Option<String>,
+}
+
+#[derive(Debug)]
+pub struct NewEmployee {
+    pub name: String,
+    pub position: String,
+    pub department: String,
+}
+
+impl CreateEmployeeDto {
+    pub fn validate(self) -> AppResult<NewEmployee> {
+        Ok(NewEmployee {
+            name: required_text(self.name, &NAME_RULE)?,
+            position: required_text(self.position, &POSITION_RULE)?,
+            department: required_text(self.department, &DEPARTMENT_RULE)?,
+        })
+    }
+}

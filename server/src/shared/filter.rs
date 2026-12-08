@@ -1,0 +1,38 @@
+use chrono::{DateTime, Utc};
+use serde::Deserialize;
+use uuid::Uuid;
+
+use crate::error::AppResult;
+use crate::shared::validation::{ensure_period, optional_datetime, optional_id};
+
+const INVALID_EMPLOYEE_ID_MESSAGE: &str = "Некорректный идентификатор сотрудника";
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PeriodFilterQuery {
+    #[serde(default)]
+    pub employee_id: Option<String>,
+    #[serde(default)]
+    pub start_date: Option<String>,
+    #[serde(default)]
+    pub end_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct PeriodFilter {
+    pub employee_id: Option<Uuid>,
+    pub start_date: Option<DateTime<Utc>>,
+    pub end_date: Option<DateTime<Utc>>,
+}
+
+impl PeriodFilterQuery {
+    pub fn validate(self) -> AppResult<PeriodFilter> {
+        let filter = PeriodFilter {
+            employee_id: optional_id(self.employee_id, INVALID_EMPLOYEE_ID_MESSAGE)?,
+            start_date: optional_datetime(self.start_date)?,
+            end_date: optional_datetime(self.end_date)?,
+        };
+        ensure_period(filter.start_date, filter.end_date)?;
+        Ok(filter)
+    }
+}
