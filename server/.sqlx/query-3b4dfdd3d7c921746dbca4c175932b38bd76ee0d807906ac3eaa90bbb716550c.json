@@ -1,11 +1,11 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,\n               t.end_time, t.duration_seconds, t.status AS \"status: TimeEntryStatus\", t.created_at\n        FROM time_entries t\n        JOIN employees e ON e.id = t.employee_id\n        WHERE t.employee_id = $1 AND t.status = 'running'\n        ",
+  "query": "\n        WITH inserted AS (\n            INSERT INTO time_entries (employee_id, task_description, start_time, status)\n            VALUES ($1, $2, now(), 'running')\n            RETURNING *\n        )\n        SELECT i.id AS \"id!\", i.employee_id AS \"employee_id!\", e.name AS \"employee_name!\",\n               i.task_description AS \"task_description!\", i.start_time AS \"start_time!\",\n               i.end_time, i.duration_seconds AS \"duration_seconds!\",\n               i.status AS \"status!: TimeEntryStatus\", i.created_at AS \"created_at!\",\n               i.auto_stopped AS \"auto_stopped!\"\n        FROM inserted i\n        JOIN employees e ON e.id = i.employee_id\n        ",
   "describe": {
     "columns": [
       {
         "ordinal": 0,
-        "name": "id",
+        "name": "id!",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -16,7 +16,7 @@
       },
       {
         "ordinal": 1,
-        "name": "employee_id",
+        "name": "employee_id!",
         "type_info": "Uuid",
         "origin": {
           "Table": {
@@ -27,7 +27,7 @@
       },
       {
         "ordinal": 2,
-        "name": "employee_name",
+        "name": "employee_name!",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -38,7 +38,7 @@
       },
       {
         "ordinal": 3,
-        "name": "task_description",
+        "name": "task_description!",
         "type_info": "Text",
         "origin": {
           "Table": {
@@ -49,7 +49,7 @@
       },
       {
         "ordinal": 4,
-        "name": "start_time",
+        "name": "start_time!",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
@@ -71,7 +71,7 @@
       },
       {
         "ordinal": 6,
-        "name": "duration_seconds",
+        "name": "duration_seconds!",
         "type_info": "Int8",
         "origin": {
           "Table": {
@@ -82,7 +82,7 @@
       },
       {
         "ordinal": 7,
-        "name": "status: TimeEntryStatus",
+        "name": "status!: TimeEntryStatus",
         "type_info": {
           "Custom": {
             "name": "time_entry_status",
@@ -103,7 +103,7 @@
       },
       {
         "ordinal": 8,
-        "name": "created_at",
+        "name": "created_at!",
         "type_info": "Timestamptz",
         "origin": {
           "Table": {
@@ -111,11 +111,23 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "ordinal": 9,
+        "name": "auto_stopped!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "auto_stopped"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid"
+        "Uuid",
+        "Text"
       ]
     },
     "nullable": [
@@ -127,8 +139,9 @@
       true,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "e82379f69b84b740ad96d2caafe03ce7ba3b825f310e1c4b1a4979233cbfac4c"
+  "hash": "3b4dfdd3d7c921746dbca4c175932b38bd76ee0d807906ac3eaa90bbb716550c"
 }

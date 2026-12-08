@@ -15,6 +15,7 @@ export interface ITimeEntry {
   durationSeconds: number;
   status: TTimeEntryStatus;
   createdAt: string;
+  autoStopped: boolean;
 }
 
 export interface IStartTimerDto {

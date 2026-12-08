@@ -1,10 +1,12 @@
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
-import { Button, Popconfirm } from 'antd';
+import { Button, Popconfirm, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import React from 'react';
 import { ITimeEntry, StatusBadge, TimeEntryStatuses } from '@/entities/time-entry';
 import { formatDateTime, formatDurationHuman } from '@/shared/lib';
 import { If, Tooltip } from '@/shared/ui';
+
+const AUTO_STOP_HINT = 'Таймер был забыт и остановлен автоматически по лимиту длительности';
 
 interface ICreateColumnsParams {
   canDelete: boolean;
@@ -63,7 +65,18 @@ export const createTimeEntryColumns = ({
     title: 'Статус',
     dataIndex: 'status',
     key: 'status',
-    render: (status: ITimeEntry['status']) => <StatusBadge status={status} />
+    render: (status: ITimeEntry['status'], record: ITimeEntry) => (
+      <div className="time-entries-table__status flex! flex-wrap! items-center! gap-1!">
+        <StatusBadge status={status} />
+        <If condition={record.autoStopped}>
+          <Tooltip title={AUTO_STOP_HINT}>
+            <Tag color="orange" className="time-entries-table__auto-stop m-0! text-xs!">
+              Автостоп
+            </Tag>
+          </Tooltip>
+        </If>
+      </div>
+    )
   },
   {
     title: 'Действия',

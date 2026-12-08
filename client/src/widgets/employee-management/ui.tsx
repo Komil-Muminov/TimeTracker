@@ -7,23 +7,31 @@ import { useGetQuery, useMutationQuery } from '@/shared/api';
 import { ApiRoutes, CacheKeys } from '@/shared/config';
 import { EmptyState, If } from '@/shared/ui';
 import { toCreateEmployeeDto, toUpdateEmployeeDto } from './lib';
-import { IEmployeeManagementProps, TUpdateEmployeeVariables } from './model';
+import {
+  EmployeeVisibility,
+  IEmployeeManagementProps,
+  STATUS_CACHE_KEYS,
+  TEmployeeVisibility,
+  TUpdateEmployeeVariables
+} from './model';
 import { RenderEmployeesGrid, RenderEmployeesHeader } from './ui/renderJSX';
 
 export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ className = '' }) => {
   const { message } = App.useApp();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<IEmployee | null>(null);
+  const [visibility, setVisibility] = useState<TEmployeeVisibility>(EmployeeVisibility.ACTIVE);
 
   const { data: employees = [], isLoading } = useGetQuery<IEmployee[]>({
     key: CacheKeys.EMPLOYEES,
-    url: ApiRoutes.EMPLOYEES_SEARCH
+    url: ApiRoutes.EMPLOYEES_SEARCH,
+    params: { includeInactive: visibility === EmployeeVisibility.ALL }
   });
 
   const { mutate: createEmployee, isPending: isCreating } = useMutationQuery<IEmployee, ICreateEmployeeDto>({
     url: ApiRoutes.EMPLOYEES_CREATE,
     method: 'POST',
-    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.REPORTS_SUMMARY],
+    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY],
     onSuccess: (data) => {
       message.success(`Сотрудник ${data.name} успешно добавлен!`);
       setIsModalOpen(false);
@@ -34,7 +42,7 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
   const { mutate: updateEmployee, isPending: isUpdating } = useMutationQuery<IEmployee, TUpdateEmployeeVariables>({
     url: ({ id }) => ApiRoutes.EMPLOYEES_UPDATE(id),
     method: 'PATCH',
-    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY],
+    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY],
     onSuccess: (data) => {
       message.success(`Данные сотрудника ${data.name} сохранены`);
       setIsModalOpen(false);
@@ -42,12 +50,20 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
     onError: (err) => message.error(err.message || 'Ошибка сохранения сотрудника')
   });
 
-  const { mutate: deleteEmployee } = useMutationQuery<void, string>({
-    url: (id) => ApiRoutes.EMPLOYEES_DELETE(id),
-    method: 'DELETE',
-    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.ACTIVE_TIMERS, CacheKeys.TIME_ENTRIES, CacheKeys.REPORTS_SUMMARY],
-    onSuccess: () => message.success('Сотрудник удален'),
-    onError: (err) => message.error(err.message || 'Ошибка удаления сотрудника')
+  const { mutate: deactivateEmployee } = useMutationQuery<IEmployee, string>({
+    url: (id) => ApiRoutes.EMPLOYEES_DEACTIVATE(id),
+    method: 'PATCH',
+    invalidateKeys: STATUS_CACHE_KEYS,
+    onSuccess: (data) => message.success(`Сотрудник ${data.name} деактивирован`),
+    onError: (err) => message.error(err.message || 'Ошибка деактивации сотрудника')
+  });
+
+  const { mutate: activateEmployee } = useMutationQuery<IEmployee, string>({
+    url: (id) => ApiRoutes.EMPLOYEES_ACTIVATE(id),
+    method: 'PATCH',
+    invalidateKeys: STATUS_CACHE_KEYS,
+    onSuccess: (data) => message.success(`Сотрудник ${data.name} снова активен`),
+    onError: (err) => message.error(err.message || 'Ошибка активации сотрудника')
   });
 
   const handleOpenCreate = useCallback(() => {
@@ -64,7 +80,11 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
     setIsModalOpen(false);
   }, []);
 
-  const handleDelete = useCallback((id: string) => deleteEmployee(id), [deleteEmployee]);
+  const handleDeactivate = useCallback((id: string) => deactivateEmployee(id), [deactivateEmployee]);
+
+  const handleActivate = useCallback((id: string) => activateEmployee(id), [activateEmployee]);
+
+  const handleVisibilityChange = useCallback((value: TEmployeeVisibility) => setVisibility(value), []);
 
   const handleSubmit = useCallback(
     (values: IEmployeeFormValues) => {
@@ -80,7 +100,12 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
 
   return (
     <div className={`employee-management__container flex! flex-col! gap-6! ${className}`}>
-      <RenderEmployeesHeader count={employees.length} onAdd={handleOpenCreate} />
+      <RenderEmployeesHeader
+        count={employees.length}
+        visibility={visibility}
+        onVisibilityChange={handleVisibilityChange}
+        onAdd={handleOpenCreate}
+      />
 
       <If condition={isLoading}>
         <div className="employee-management__loader flex! justify-center! py-16!">
@@ -101,7 +126,12 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
       </If>
 
       <If condition={!isLoading && employees.length > 0}>
-        <RenderEmployeesGrid employees={employees} onEdit={handleOpenEdit} onDelete={handleDelete} />
+        <RenderEmployeesGrid
+          employees={employees}
+          onEdit={handleOpenEdit}
+          onDeactivate={handleDeactivate}
+          onActivate={handleActivate}
+        />
       </If>
 
       <EmployeeFormModal

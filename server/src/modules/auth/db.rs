@@ -9,7 +9,12 @@ pub async fn find_credentials(
 ) -> sqlx::Result<Option<StoredCredentials>> {
     sqlx::query_as!(
         StoredCredentials,
-        "SELECT id, password_hash FROM users WHERE lower(login) = lower($1)",
+        r#"
+        SELECT u.id, u.password_hash
+        FROM users u
+        LEFT JOIN employees e ON e.id = u.employee_id
+        WHERE lower(u.login) = lower($1) AND e.deactivated_at IS NULL
+        "#,
         login,
     )
     .fetch_optional(executor)
@@ -30,7 +35,7 @@ pub async fn find_session_user(executor: impl PgExecutor<'_>, id: Uuid) -> sqlx:
                e.name AS "employee_name?", u.session_version
         FROM users u
         LEFT JOIN employees e ON e.id = u.employee_id
-        WHERE u.id = $1
+        WHERE u.id = $1 AND e.deactivated_at IS NULL
         "#,
         id,
     )

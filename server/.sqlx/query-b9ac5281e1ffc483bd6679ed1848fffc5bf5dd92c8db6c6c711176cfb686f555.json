@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        WITH inserted AS (\n            INSERT INTO time_entries (employee_id, task_description, start_time, end_time, status)\n            VALUES ($1, $2, $3, $4, 'completed')\n            RETURNING *\n        )\n        SELECT i.id AS \"id!\", i.employee_id AS \"employee_id!\", e.name AS \"employee_name!\",\n               i.task_description AS \"task_description!\", i.start_time AS \"start_time!\",\n               i.end_time, i.duration_seconds AS \"duration_seconds!\",\n               i.status AS \"status!: TimeEntryStatus\", i.created_at AS \"created_at!\"\n        FROM inserted i\n        JOIN employees e ON e.id = i.employee_id\n        ",
+  "query": "\n        WITH updated AS (\n            UPDATE time_entries\n            SET end_time = greatest(now(), start_time), status = 'completed'\n            WHERE id = $1 AND status = 'running'\n            RETURNING *\n        )\n        SELECT u.id AS \"id!\", u.employee_id AS \"employee_id!\", e.name AS \"employee_name!\",\n               u.task_description AS \"task_description!\", u.start_time AS \"start_time!\",\n               u.end_time, u.duration_seconds AS \"duration_seconds!\",\n               u.status AS \"status!: TimeEntryStatus\", u.created_at AS \"created_at!\",\n               u.auto_stopped AS \"auto_stopped!\"\n        FROM updated u\n        JOIN employees e ON e.id = u.employee_id\n        ",
   "describe": {
     "columns": [
       {
@@ -111,14 +111,22 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "ordinal": 9,
+        "name": "auto_stopped!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "auto_stopped"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
-        "Uuid",
-        "Text",
-        "Timestamptz",
-        "Timestamptz"
+        "Uuid"
       ]
     },
     "nullable": [
@@ -130,8 +138,9 @@
       true,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "edcf006293ed793b18a71f09e0be340594407f2d4e479647b5a5719aade9bc3c"
+  "hash": "b9ac5281e1ffc483bd6679ed1848fffc5bf5dd92c8db6c6c711176cfb686f555"
 }

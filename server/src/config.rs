@@ -10,6 +10,7 @@ const DEFAULT_MAX_CONNECTIONS: u32 = 10;
 const DEFAULT_CORS_ORIGIN: &str = "http://localhost:3000";
 const DEFAULT_JWT_TTL_HOURS: i64 = 12;
 const MIN_JWT_SECRET_LEN: usize = 32;
+const DEFAULT_MAX_TIMER_HOURS: i64 = 12;
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
@@ -40,6 +41,7 @@ pub struct AppConfig {
     pub jwt_ttl_hours: i64,
     pub cookie_secure: bool,
     pub admin_bootstrap: Option<AdminBootstrap>,
+    pub max_timer_hours: i64,
 }
 
 impl AppConfig {
@@ -56,6 +58,7 @@ impl AppConfig {
             jwt_ttl_hours: parse_positive("JWT_TTL_HOURS", DEFAULT_JWT_TTL_HOURS)?,
             cookie_secure: parse_or("COOKIE_SECURE", false)?,
             admin_bootstrap: admin_bootstrap(),
+            max_timer_hours: parse_positive("MAX_TIMER_HOURS", DEFAULT_MAX_TIMER_HOURS)?,
         })
     }
 

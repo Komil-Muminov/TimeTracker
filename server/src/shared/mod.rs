@@ -1,4 +1,5 @@
 pub mod auth;
+pub mod csv;
 pub mod db;
 pub mod extract;
 pub mod filter;

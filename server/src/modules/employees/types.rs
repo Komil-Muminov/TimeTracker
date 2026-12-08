@@ -30,7 +30,15 @@ pub struct Employee {
     pub position: String,
     pub department: String,
     pub login: Option<String>,
+    pub is_active: bool,
     pub created_at: DateTime<Utc>,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmployeeSearchQuery {
+    #[serde(default)]
+    pub include_inactive: Option<bool>,
 }
 
 #[derive(Debug, Deserialize)]

@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        UPDATE employees\n        SET name = $2, position = $3, department = $4\n        WHERE id = $1\n        RETURNING id, name, position, department, NULL::text AS \"login?\", created_at\n        ",
+  "query": "\n        INSERT INTO employees (name, position, department)\n        VALUES ($1, $2, $3)\n        RETURNING id, name, position, department, NULL::text AS \"login?\",\n                  (deactivated_at IS NULL) AS \"is_active!\", created_at\n        ",
   "describe": {
     "columns": [
       {
@@ -55,6 +55,12 @@
       },
       {
         "ordinal": 5,
+        "name": "is_active!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -67,7 +73,6 @@
     ],
     "parameters": {
       "Left": [
-        "Uuid",
         "Text",
         "Text",
         "Text"
@@ -79,8 +84,9 @@
       false,
       false,
       null,
+      null,
       false
     ]
   },
-  "hash": "fdf16a781e5b6deede72fa6a521cae23be7965ab138d175d553833b2525b8c17"
+  "hash": "63ddbcb2a9720e71d4658b0e7f9880c18fdfa8424c5111928d5732d64634bd83"
 }

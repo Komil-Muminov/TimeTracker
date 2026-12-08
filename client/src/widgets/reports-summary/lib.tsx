@@ -3,6 +3,18 @@ import type { ColumnsType } from 'antd/es/table';
 import React from 'react';
 import { IEmployeeReportSummary } from '@/entities/report';
 import { formatDurationHuman } from '@/shared/lib';
+import { If } from '@/shared/ui';
+import { IReportTotals } from './model';
+
+export const calculateTotals = (reports: IEmployeeReportSummary[]): IReportTotals =>
+  reports.reduce(
+    (acc, item) => ({
+      totalSeconds: acc.totalSeconds + item.totalDurationSeconds,
+      totalTasks: acc.totalTasks + item.completedTasksCount,
+      activeCount: acc.activeCount + (item.hasActiveTimer ? 1 : 0)
+    }),
+    { totalSeconds: 0, totalTasks: 0, activeCount: 0 }
+  );
 
 export const createReportColumns = (
   maxDuration: number
@@ -13,7 +25,12 @@ export const createReportColumns = (
     key: 'employeeName',
     render: (name: string, record: IEmployeeReportSummary) => (
       <div>
-        <div className="font-semibold! text-slate-800! text-sm!">{name}</div>
+        <div className="flex! items-center! gap-2!">
+          <span className="font-semibold! text-slate-800! text-sm!">{name}</span>
+          <If condition={!record.isActive}>
+            <Tag className="m-0! text-xs!">Неактивен</Tag>
+          </If>
+        </div>
         <div className="text-xs! text-slate-500! mt-0.5!">{record.position}</div>
       </div>
     )

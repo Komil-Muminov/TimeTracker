@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT u.id, u.login, u.role AS \"role: UserRole\", u.employee_id,\n               e.name AS \"employee_name?\", u.session_version\n        FROM users u\n        LEFT JOIN employees e ON e.id = u.employee_id\n        WHERE u.id = $1\n        ",
+  "query": "\n        SELECT u.id, u.login, u.role AS \"role: UserRole\", u.employee_id,\n               e.name AS \"employee_name?\", u.session_version\n        FROM users u\n        LEFT JOIN employees e ON e.id = u.employee_id\n        WHERE u.id = $1 AND e.deactivated_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -94,5 +94,5 @@
       false
     ]
   },
-  "hash": "1b66799a2d0fa70c34fea858cc64a00ecf7911efd6b1f45d9c94895e2332f89b"
+  "hash": "3b1f79603baf72e3728993da10addc9e111d3d8082ab8bc38063d5d5ec5fd5fa"
 }

@@ -6,6 +6,15 @@ export interface IEmployeeReportSummary {
   totalDurationSeconds: number;
   completedTasksCount: number;
   hasActiveTimer: boolean;
+  isActive: boolean;
+}
+
+export interface IDailyReportRow {
+  employeeId: string;
+  employeeName: string;
+  day: string;
+  totalDurationSeconds: number;
+  entriesCount: number;
 }
 
 export interface IReportFilter {

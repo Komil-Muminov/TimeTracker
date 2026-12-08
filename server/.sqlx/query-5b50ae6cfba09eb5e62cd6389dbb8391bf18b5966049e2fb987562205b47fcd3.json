@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        WITH updated AS (\n            UPDATE time_entries\n            SET task_description = $3,\n                start_time = COALESCE($4, start_time),\n                end_time = CASE WHEN status = 'completed' THEN COALESCE($5, end_time) ELSE end_time END\n            WHERE id = $1 AND status = $2\n            RETURNING *\n        )\n        SELECT u.id AS \"id!\", u.employee_id AS \"employee_id!\", e.name AS \"employee_name!\",\n               u.task_description AS \"task_description!\", u.start_time AS \"start_time!\",\n               u.end_time, u.duration_seconds AS \"duration_seconds!\",\n               u.status AS \"status!: TimeEntryStatus\", u.created_at AS \"created_at!\"\n        FROM updated u\n        JOIN employees e ON e.id = u.employee_id\n        ",
+  "query": "\n        WITH inserted AS (\n            INSERT INTO time_entries (employee_id, task_description, start_time, end_time, status)\n            VALUES ($1, $2, $3, $4, 'completed')\n            RETURNING *\n        )\n        SELECT i.id AS \"id!\", i.employee_id AS \"employee_id!\", e.name AS \"employee_name!\",\n               i.task_description AS \"task_description!\", i.start_time AS \"start_time!\",\n               i.end_time, i.duration_seconds AS \"duration_seconds!\",\n               i.status AS \"status!: TimeEntryStatus\", i.created_at AS \"created_at!\",\n               i.auto_stopped AS \"auto_stopped!\"\n        FROM inserted i\n        JOIN employees e ON e.id = i.employee_id\n        ",
   "describe": {
     "columns": [
       {
@@ -111,22 +111,22 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "ordinal": 9,
+        "name": "auto_stopped!",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "auto_stopped"
+          }
+        }
       }
     ],
     "parameters": {
       "Left": [
         "Uuid",
-        {
-          "Custom": {
-            "name": "time_entry_status",
-            "kind": {
-              "Enum": [
-                "running",
-                "completed"
-              ]
-            }
-          }
-        },
         "Text",
         "Timestamptz",
         "Timestamptz"
@@ -141,8 +141,9 @@
       true,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "5bfe398d662cbb50c05d251ae081fad4ddab83ff89d935ceea8395272775e0a8"
+  "hash": "5b50ae6cfba09eb5e62cd6389dbb8391bf18b5966049e2fb987562205b47fcd3"
 }

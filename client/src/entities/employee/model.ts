@@ -4,6 +4,7 @@ export interface IEmployee {
   position: string;
   department: string;
   login: string | null;
+  isActive: boolean;
   createdAt: string;
 }
 

@@ -9,7 +9,8 @@ pub async fn find_by_id(executor: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result
         TimeEntry,
         r#"
         SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,
-               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at
+               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at,
+               t.auto_stopped
         FROM time_entries t
         JOIN employees e ON e.id = t.employee_id
         WHERE t.id = $1
@@ -28,7 +29,8 @@ pub async fn find_running_by_employee(
         TimeEntry,
         r#"
         SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,
-               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at
+               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at,
+               t.auto_stopped
         FROM time_entries t
         JOIN employees e ON e.id = t.employee_id
         WHERE t.employee_id = $1 AND t.status = 'running'
@@ -44,7 +46,8 @@ pub async fn find_all_running(executor: impl PgExecutor<'_>) -> sqlx::Result<Vec
         TimeEntry,
         r#"
         SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,
-               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at
+               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at,
+               t.auto_stopped
         FROM time_entries t
         JOIN employees e ON e.id = t.employee_id
         WHERE t.status = 'running'
@@ -60,7 +63,8 @@ pub async fn search(executor: impl PgExecutor<'_>, filter: &PeriodFilter) -> sql
         TimeEntry,
         r#"
         SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,
-               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at
+               t.end_time, t.duration_seconds, t.status AS "status: TimeEntryStatus", t.created_at,
+               t.auto_stopped
         FROM time_entries t
         JOIN employees e ON e.id = t.employee_id
         WHERE ($1::uuid IS NULL OR t.employee_id = $1)

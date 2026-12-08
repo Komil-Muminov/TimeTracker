@@ -11,7 +11,9 @@ interface IProps {
 
 export const EmployeeCard: React.FC<IProps> = ({ employee, action }) => {
   return (
-    <div className="employee-card__container p-5! bg-white! rounded-2xl! border! border-slate-200/80! shadow-xs! transition-colors! duration-200! hover:border-sky-300! flex! items-center! justify-between!">
+    <div
+      className={`employee-card__container p-5! rounded-2xl! border! shadow-xs! transition-colors! duration-200! hover:border-sky-300! flex! items-center! justify-between! ${employee.isActive ? 'bg-white! border-slate-200/80!' : 'bg-slate-50! border-dashed! border-slate-300!'}`}
+    >
       <div className="employee-card__content flex! items-center! gap-3.5!">
         <div className="employee-card__avatar w-11! h-11! rounded-xl! bg-gradient-to-br! from-sky-500! to-indigo-600! text-white! flex! items-center! justify-center! text-lg! font-bold! shadow-xs!">
           <UserOutlined />
@@ -27,6 +29,11 @@ export const EmployeeCard: React.FC<IProps> = ({ employee, action }) => {
             <Tag color="cyan" className="employee-card__tag m-0! text-xs! font-medium!">
               {employee.department}
             </Tag>
+            <If condition={!employee.isActive}>
+              <Tag color="default" className="employee-card__tag-inactive m-0! text-xs! font-medium!">
+                Неактивен
+              </Tag>
+            </If>
           </div>
           <If condition={employee.login}>
             <div className="employee-card__login text-xs! text-slate-400! font-mono! mt-1!">

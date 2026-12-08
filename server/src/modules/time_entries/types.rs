@@ -40,6 +40,7 @@ pub struct TimeEntry {
     pub duration_seconds: i64,
     pub status: TimeEntryStatus,
     pub created_at: DateTime<Utc>,
+    pub auto_stopped: bool,
 }
 
 #[derive(Debug, Deserialize)]

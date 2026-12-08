@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE employees SET deactivated_at = NULL WHERE id = $1 AND deactivated_at IS NOT NULL",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8c85b0689bddb30a785a0b450278563d6995e156397fb39c622d5e7abf970ae1"
+}

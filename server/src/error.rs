@@ -8,6 +8,7 @@ const INTERNAL_ERROR_MESSAGE: &str = "Внутренняя ошибка серв
 const INVALID_BODY_MESSAGE: &str = "Некорректное тело запроса";
 const INVALID_QUERY_MESSAGE: &str = "Некорректные параметры запроса";
 const INVALID_ID_MESSAGE: &str = "Некорректный идентификатор";
+const EXCLUSION_VIOLATION_CODE: &str = "23P01";
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
@@ -70,6 +71,16 @@ impl AppError {
             Self::Database(err) => err
                 .as_database_error()
                 .is_some_and(|db_err| db_err.is_unique_violation()),
+            _ => false,
+        }
+    }
+
+    pub fn is_exclusion_violation(&self) -> bool {
+        match self {
+            Self::Database(err) => err
+                .as_database_error()
+                .and_then(|db_err| db_err.code())
+                .is_some_and(|code| code == EXCLUSION_VIOLATION_CODE),
             _ => false,
         }
     }

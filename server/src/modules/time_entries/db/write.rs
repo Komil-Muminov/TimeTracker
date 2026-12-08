@@ -15,7 +15,8 @@ pub async fn insert_running(executor: impl PgExecutor<'_>, timer: &NewTimer) -> 
         SELECT i.id AS "id!", i.employee_id AS "employee_id!", e.name AS "employee_name!",
                i.task_description AS "task_description!", i.start_time AS "start_time!",
                i.end_time, i.duration_seconds AS "duration_seconds!",
-               i.status AS "status!: TimeEntryStatus", i.created_at AS "created_at!"
+               i.status AS "status!: TimeEntryStatus", i.created_at AS "created_at!",
+               i.auto_stopped AS "auto_stopped!"
         FROM inserted i
         JOIN employees e ON e.id = i.employee_id
         "#,
@@ -38,7 +39,8 @@ pub async fn insert_completed(executor: impl PgExecutor<'_>, entry: &NewManualEn
         SELECT i.id AS "id!", i.employee_id AS "employee_id!", e.name AS "employee_name!",
                i.task_description AS "task_description!", i.start_time AS "start_time!",
                i.end_time, i.duration_seconds AS "duration_seconds!",
-               i.status AS "status!: TimeEntryStatus", i.created_at AS "created_at!"
+               i.status AS "status!: TimeEntryStatus", i.created_at AS "created_at!",
+               i.auto_stopped AS "auto_stopped!"
         FROM inserted i
         JOIN employees e ON e.id = i.employee_id
         "#,
@@ -64,7 +66,8 @@ pub async fn stop(executor: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<Optio
         SELECT u.id AS "id!", u.employee_id AS "employee_id!", e.name AS "employee_name!",
                u.task_description AS "task_description!", u.start_time AS "start_time!",
                u.end_time, u.duration_seconds AS "duration_seconds!",
-               u.status AS "status!: TimeEntryStatus", u.created_at AS "created_at!"
+               u.status AS "status!: TimeEntryStatus", u.created_at AS "created_at!",
+               u.auto_stopped AS "auto_stopped!"
         FROM updated u
         JOIN employees e ON e.id = u.employee_id
         "#,
@@ -87,14 +90,16 @@ pub async fn update(
             UPDATE time_entries
             SET task_description = $3,
                 start_time = COALESCE($4, start_time),
-                end_time = CASE WHEN status = 'completed' THEN COALESCE($5, end_time) ELSE end_time END
+                end_time = CASE WHEN status = 'completed' THEN COALESCE($5, end_time) ELSE end_time END,
+                auto_stopped = CASE WHEN $4::timestamptz IS NULL THEN auto_stopped ELSE false END
             WHERE id = $1 AND status = $2
             RETURNING *
         )
         SELECT u.id AS "id!", u.employee_id AS "employee_id!", e.name AS "employee_name!",
                u.task_description AS "task_description!", u.start_time AS "start_time!",
                u.end_time, u.duration_seconds AS "duration_seconds!",
-               u.status AS "status!: TimeEntryStatus", u.created_at AS "created_at!"
+               u.status AS "status!: TimeEntryStatus", u.created_at AS "created_at!",
+               u.auto_stopped AS "auto_stopped!"
         FROM updated u
         JOIN employees e ON e.id = u.employee_id
         "#,
@@ -113,4 +118,34 @@ pub async fn delete(executor: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<boo
         .execute(executor)
         .await?;
     Ok(result.rows_affected() > 0)
+}
+
+pub async fn stop_running_for_employee(executor: impl PgExecutor<'_>, employee_id: Uuid) -> sqlx::Result<u64> {
+    let result = sqlx::query!(
+        r#"
+        UPDATE time_entries
+        SET end_time = greatest(now(), start_time), status = 'completed'
+        WHERE employee_id = $1 AND status = 'running'
+        "#,
+        employee_id,
+    )
+    .execute(executor)
+    .await?;
+    Ok(result.rows_affected())
+}
+
+pub async fn auto_stop_stale(executor: impl PgExecutor<'_>, max_hours: i32) -> sqlx::Result<u64> {
+    let result = sqlx::query!(
+        r#"
+        UPDATE time_entries
+        SET end_time = start_time + make_interval(hours => $1),
+            status = 'completed',
+            auto_stopped = true
+        WHERE status = 'running' AND start_time + make_interval(hours => $1) <= now()
+        "#,
+        max_hours,
+    )
+    .execute(executor)
+    .await?;
+    Ok(result.rows_affected())
 }

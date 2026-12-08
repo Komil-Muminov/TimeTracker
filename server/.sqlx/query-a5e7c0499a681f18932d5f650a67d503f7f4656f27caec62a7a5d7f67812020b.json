@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        WITH completed AS (\n            SELECT t.employee_id, t.duration_seconds\n            FROM time_entries t\n            WHERE t.status = 'completed'\n              AND ($1::timestamptz IS NULL OR t.start_time >= $1)\n              AND ($2::timestamptz IS NULL OR t.start_time <= $2)\n        )\n        SELECT e.id AS \"employee_id!\",\n               e.name AS \"employee_name!\",\n               e.position AS \"position!\",\n               e.department AS \"department!\",\n               COALESCE(SUM(c.duration_seconds), 0)::bigint AS \"total_duration_seconds!\",\n               COUNT(c.employee_id) AS \"completed_tasks_count!\",\n               EXISTS (\n                   SELECT 1 FROM time_entries r\n                   WHERE r.employee_id = e.id AND r.status = 'running'\n               ) AS \"has_active_timer!\"\n        FROM employees e\n        LEFT JOIN completed c ON c.employee_id = e.id\n        WHERE ($3::uuid IS NULL OR e.id = $3)\n        GROUP BY e.id\n        ORDER BY 5 DESC, e.name ASC\n        ",
+  "query": "\n        WITH completed AS (\n            SELECT t.employee_id, t.duration_seconds\n            FROM time_entries t\n            WHERE t.status = 'completed'\n              AND ($1::timestamptz IS NULL OR t.start_time >= $1)\n              AND ($2::timestamptz IS NULL OR t.start_time <= $2)\n        )\n        SELECT e.id AS \"employee_id!\",\n               e.name AS \"employee_name!\",\n               e.position AS \"position!\",\n               e.department AS \"department!\",\n               COALESCE(SUM(c.duration_seconds), 0)::bigint AS \"total_duration_seconds!\",\n               COUNT(c.employee_id) AS \"completed_tasks_count!\",\n               EXISTS (\n                   SELECT 1 FROM time_entries r\n                   WHERE r.employee_id = e.id AND r.status = 'running'\n               ) AS \"has_active_timer!\",\n               (e.deactivated_at IS NULL) AS \"is_active!\"\n        FROM employees e\n        LEFT JOIN completed c ON c.employee_id = e.id\n        WHERE ($3::uuid IS NULL OR e.id = $3)\n        GROUP BY e.id\n        HAVING e.deactivated_at IS NULL OR COUNT(c.employee_id) > 0\n        ORDER BY 5 DESC, e.name ASC\n        ",
   "describe": {
     "columns": [
       {
@@ -64,6 +64,12 @@
         "name": "has_active_timer!",
         "type_info": "Bool",
         "origin": "Expression"
+      },
+      {
+        "ordinal": 7,
+        "name": "is_active!",
+        "type_info": "Bool",
+        "origin": "Expression"
       }
     ],
     "parameters": {
@@ -80,8 +86,9 @@
       false,
       null,
       null,
+      null,
       null
     ]
   },
-  "hash": "fd5c4c15fe75bd008840aef2b902bc9fa045681dfd1f7f1e231a12545dfdbdbb"
+  "hash": "a5e7c0499a681f18932d5f650a67d503f7f4656f27caec62a7a5d7f67812020b"
 }

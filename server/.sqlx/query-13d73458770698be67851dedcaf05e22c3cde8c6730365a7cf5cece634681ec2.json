@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "SELECT id, password_hash FROM users WHERE lower(login) = lower($1)",
+  "query": "\n        SELECT u.id, u.password_hash\n        FROM users u\n        LEFT JOIN employees e ON e.id = u.employee_id\n        WHERE lower(u.login) = lower($1) AND e.deactivated_at IS NULL\n        ",
   "describe": {
     "columns": [
       {
@@ -36,5 +36,5 @@
       false
     ]
   },
-  "hash": "69fda9b46a18130266ac6bdbfc77e38a039ca997b4c6330b65dded2b10c25888"
+  "hash": "13d73458770698be67851dedcaf05e22c3cde8c6730365a7cf5cece634681ec2"
 }

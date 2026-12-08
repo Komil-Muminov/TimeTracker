@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,\n               t.end_time, t.duration_seconds, t.status AS \"status: TimeEntryStatus\", t.created_at\n        FROM time_entries t\n        JOIN employees e ON e.id = t.employee_id\n        WHERE t.status = 'running'\n        ORDER BY t.start_time DESC\n        ",
+  "query": "\n        SELECT t.id, t.employee_id, e.name AS employee_name, t.task_description, t.start_time,\n               t.end_time, t.duration_seconds, t.status AS \"status: TimeEntryStatus\", t.created_at,\n               t.auto_stopped\n        FROM time_entries t\n        JOIN employees e ON e.id = t.employee_id\n        WHERE t.status = 'running'\n        ORDER BY t.start_time DESC\n        ",
   "describe": {
     "columns": [
       {
@@ -111,6 +111,17 @@
             "name": "created_at"
           }
         }
+      },
+      {
+        "ordinal": 9,
+        "name": "auto_stopped",
+        "type_info": "Bool",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "auto_stopped"
+          }
+        }
       }
     ],
     "parameters": {
@@ -125,8 +136,9 @@
       true,
       false,
       false,
+      false,
       false
     ]
   },
-  "hash": "5fbe47de32d9370900eb88c08fdf30fd37940f0be452d58d7dd91eab5880cc23"
+  "hash": "a96e3d8afca80234118bb9b335c441cc852d7a8e0d7e993dba19e1b63e510697"
 }

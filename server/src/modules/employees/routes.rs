@@ -1,23 +1,23 @@
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::middleware::from_fn;
-use axum::routing::{delete, get, patch, post};
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use uuid::Uuid;
 
 use super::service;
-use super::types::{EmployeeDto, Employee};
+use super::types::{Employee, EmployeeDto, EmployeeSearchQuery};
 use crate::error::AppResult;
 use crate::modules::auth::{CurrentUser, require_admin};
-use crate::shared::extract::{AppJson, AppPath};
-use crate::shared::types::SuccessResponse;
+use crate::shared::extract::{AppJson, AppPath, AppQuery};
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/create", post(create_employee))
         .route("/update/{id}", patch(update_employee))
-        .route("/delete/{id}", delete(delete_employee))
+        .route("/deactivate/{id}", patch(deactivate_employee))
+        .route("/activate/{id}", patch(activate_employee))
         .route_layer(from_fn(require_admin))
         .route("/search", get(search_employees))
 }
@@ -25,8 +25,9 @@ pub fn router() -> Router<AppState> {
 async fn search_employees(
     State(state): State<AppState>,
     user: CurrentUser,
+    AppQuery(query): AppQuery<EmployeeSearchQuery>,
 ) -> AppResult<Json<Vec<Employee>>> {
-    Ok(Json(service::search(&state.db, &user).await?))
+    Ok(Json(service::search(&state.db, &user, query).await?))
 }
 
 async fn create_employee(
@@ -45,10 +46,10 @@ async fn update_employee(
     Ok(Json(service::update(&state.db, id, dto).await?))
 }
 
-async fn delete_employee(
-    State(state): State<AppState>,
-    AppPath(id): AppPath<Uuid>,
-) -> AppResult<Json<SuccessResponse>> {
-    service::delete(&state.db, id).await?;
-    Ok(Json(SuccessResponse::ok()))
+async fn deactivate_employee(State(state): State<AppState>, AppPath(id): AppPath<Uuid>) -> AppResult<Json<Employee>> {
+    Ok(Json(service::deactivate(&state.db, id).await?))
+}
+
+async fn activate_employee(State(state): State<AppState>, AppPath(id): AppPath<Uuid>) -> AppResult<Json<Employee>> {
+    Ok(Json(service::activate(&state.db, id).await?))
 }

@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE time_entries\n        SET end_time = greatest(now(), start_time), status = 'completed'\n        WHERE employee_id = $1 AND status = 'running'\n        ",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Uuid"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "63865ccd543883914271917e38cf21d9d26fd2a0e41b6d0264d02979c080857b"
+}

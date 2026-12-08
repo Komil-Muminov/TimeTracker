@@ -14,7 +14,7 @@ use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
 use crate::config::AppConfig;
-use crate::modules::auth;
+use crate::modules::{auth, time_entries};
 use crate::shared::auth::AuthSettings;
 use crate::shared::{db, seed};
 use crate::state::AppState;
@@ -44,6 +44,8 @@ async fn run() -> Result<(), Box<dyn Error>> {
     if config.seed_demo_data {
         seed::seed_if_empty(&pool, config.demo_user_password.as_deref()).await?;
     }
+
+    time_entries::spawn_auto_stop(pool.clone(), i32::try_from(config.max_timer_hours)?);
 
     let state = AppState {
         db: pool,

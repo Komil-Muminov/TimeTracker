@@ -13,7 +13,7 @@ import { createTimeEntryColumns } from './lib';
 import { ITimeEntriesWidgetProps, TEntriesFilterState, TUpdateEntryVariables } from './model';
 import { RenderEntriesTopBar } from './ui/renderJSX';
 
-const ENTRY_CACHE_KEYS = [CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY];
+const ENTRY_CACHE_KEYS = [CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY];
 
 export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className = '' }) => {
   const { message } = App.useApp();
@@ -24,13 +24,21 @@ export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className
 
   const { data: employees = [] } = useGetQuery<IEmployee[]>({
     key: CacheKeys.EMPLOYEES,
-    url: ApiRoutes.EMPLOYEES_SEARCH
+    url: ApiRoutes.EMPLOYEES_SEARCH,
+    params: { includeInactive: true }
   });
+
+  const activeEmployees = useMemo(() => employees.filter((employee) => employee.isActive), [employees]);
+
+  const searchParams = useMemo(
+    () => ({ employeeId: filter.employeeId, startDate: filter.startDate, endDate: filter.endDate }),
+    [filter]
+  );
 
   const { data: entries = [], isLoading } = useGetQuery<ITimeEntry[]>({
     key: [CacheKeys.TIME_ENTRIES, filter],
     url: ApiRoutes.TIME_ENTRIES_SEARCH,
-    params: { employeeId: filter.employeeId, startDate: filter.startDate, endDate: filter.endDate }
+    params: searchParams
   });
 
   const { mutate: createManual, isPending: isCreatingManual } = useMutationQuery<ITimeEntry, ICreateManualEntryDto>({
@@ -93,7 +101,12 @@ export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className
 
   return (
     <div className={`time-entries-widget__wrapper flex! flex-col! gap-5! ${className}`}>
-      <RenderEntriesTopBar count={entries.length} isAddDisabled={employees.length === 0} onAdd={handleOpenManual} />
+      <RenderEntriesTopBar
+        count={entries.length}
+        exportParams={searchParams}
+        isAddDisabled={activeEmployees.length === 0}
+        onAdd={handleOpenManual}
+      />
 
       <PeriodFilter employees={employees} value={filter} onChange={handleFilterChange} onReset={handleResetFilter} />
 
@@ -120,7 +133,7 @@ export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className
 
       <TimeEntryManualModal
         isOpen={isManualModalOpen}
-        employees={employees}
+        employees={activeEmployees}
         isSubmitting={isCreatingManual}
         onClose={handleCloseManual}
         onSubmit={createManual}

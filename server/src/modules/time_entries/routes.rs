@@ -9,6 +9,7 @@ use super::service;
 use super::types::{ManualEntryDto, StartTimerDto, TimeEntry, UpdateTimeEntryDto};
 use crate::error::AppResult;
 use crate::modules::auth::{CurrentUser, require_admin};
+use crate::shared::csv::CsvDocument;
 use crate::shared::extract::{AppJson, AppPath, AppQuery};
 use crate::shared::filter::PeriodFilterQuery;
 use crate::shared::types::SuccessResponse;
@@ -19,6 +20,7 @@ pub fn router() -> Router<AppState> {
         .route("/delete/{id}", delete(delete_entry))
         .route_layer(from_fn(require_admin))
         .route("/search", get(search_entries))
+        .route("/export", get(export_entries))
         .route("/active", get(active_timers))
         .route("/start", post(start_timer))
         .route("/stop/{id}", patch(stop_timer))
@@ -32,6 +34,14 @@ async fn search_entries(
     AppQuery(query): AppQuery<PeriodFilterQuery>,
 ) -> AppResult<Json<Vec<TimeEntry>>> {
     Ok(Json(service::search(&state.db, &user, query).await?))
+}
+
+async fn export_entries(
+    State(state): State<AppState>,
+    user: CurrentUser,
+    AppQuery(query): AppQuery<PeriodFilterQuery>,
+) -> AppResult<CsvDocument> {
+    service::export(&state.db, &user, query).await
 }
 
 async fn active_timers(
