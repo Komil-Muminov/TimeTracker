@@ -4,7 +4,7 @@ import { buildEmployee } from '@/test/fixtures';
 import { RenderEmployeesGrid } from './renderJSX';
 
 const renderGrid = (isActive: boolean) => {
-  const handlers = { onEdit: vi.fn(), onDeactivate: vi.fn(), onActivate: vi.fn() };
+  const handlers = { onEdit: vi.fn(), onHistory: vi.fn(), onDeactivate: vi.fn(), onActivate: vi.fn() };
   render(<RenderEmployeesGrid employees={[buildEmployee({ isActive })]} {...handlers} />);
   return handlers;
 };
@@ -28,6 +28,14 @@ describe('RenderEmployeesGrid', () => {
 
     expect(handlers.onActivate).toHaveBeenCalledWith('employee-1');
     expect(screen.queryByRole('img', { name: 'stop' })).not.toBeInTheDocument();
+  });
+
+  it('открывает историю изменений сотрудника', () => {
+    const handlers = renderGrid(true);
+
+    fireEvent.click(screen.getByRole('img', { name: 'history' }).closest('button') as HTMLElement);
+
+    expect(handlers.onHistory).toHaveBeenCalledWith(expect.objectContaining({ id: 'employee-1' }));
   });
 
   it('открывает редактирование с данными сотрудника', () => {

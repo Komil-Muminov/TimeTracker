@@ -8,6 +8,7 @@ import { HeaderWidget } from '@/widgets/header';
 const TimeTrackerPage = React.lazy(() => import('@/pages/tracker/ui'));
 const EmployeesPage = React.lazy(() => import('@/pages/employees/ui'));
 const ReportsPage = React.lazy(() => import('@/pages/reports/ui'));
+const AuditPage = React.lazy(() => import('@/pages/audit/ui'));
 
 export const AppShell: React.FC = () => {
   const currentUser = useCurrentUser();
@@ -42,6 +43,10 @@ export const AppShell: React.FC = () => {
 
           <If condition={currentRoute === AppRoutes.REPORTS}>
             <ReportsPage />
+          </If>
+
+          <If condition={currentRoute === AppRoutes.AUDIT}>
+            <AuditPage />
           </If>
         </Suspense>
       </main>

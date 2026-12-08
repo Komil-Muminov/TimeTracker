@@ -1,0 +1,28 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "\n        UPDATE time_entries\n        SET end_time = start_time + make_interval(hours => $1),\n            status = 'completed',\n            auto_stopped = true\n        WHERE status = 'running' AND start_time + make_interval(hours => $1) <= now()\n        RETURNING id\n        ",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Uuid",
+        "origin": {
+          "Table": {
+            "table": "time_entries",
+            "name": "id"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Int4"
+      ]
+    },
+    "nullable": [
+      false
+    ]
+  },
+  "hash": "dfe262f74f4eb3322f75515b55416a04fc7e35c3455aaeb6bc5e2846bb6de202"
+}

@@ -5,8 +5,8 @@ import { TimeEntryStatuses } from '@/entities/time-entry';
 import { buildTimeEntry } from '@/test/fixtures';
 import { createTimeEntryColumns } from './lib';
 
-const renderTable = (canDelete: boolean, entries = [buildTimeEntry()]) => {
-  const columns = createTimeEntryColumns({ canDelete, onEdit: vi.fn(), onDelete: vi.fn() });
+const renderTable = (isAdmin: boolean, entries = [buildTimeEntry()]) => {
+  const columns = createTimeEntryColumns({ isAdmin, onEdit: vi.fn(), onHistory: vi.fn(), onDelete: vi.fn() });
   render(<Table dataSource={entries} columns={columns} rowKey="id" pagination={false} />);
 };
 
@@ -27,10 +27,12 @@ describe('колонки журнала записей', () => {
     expect(screen.getByText('идёт отсчет...')).toBeInTheDocument();
   });
 
-  it('кнопка удаления есть только у админа', () => {
+  it('удаление и история есть только у админа', () => {
     renderTable(false);
     expect(screen.queryByRole('img', { name: 'delete' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'history' })).not.toBeInTheDocument();
     renderTable(true);
     expect(screen.getByRole('img', { name: 'delete' })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'history' })).toBeInTheDocument();
   });
 });

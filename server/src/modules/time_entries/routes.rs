@@ -5,7 +5,7 @@ use axum::routing::{delete, get, patch, post};
 use axum::{Json, Router};
 use uuid::Uuid;
 
-use super::service;
+use super::{queries, service};
 use super::types::{ManualEntryDto, StartTimerDto, TimeEntry, UpdateTimeEntryDto};
 use crate::error::AppResult;
 use crate::modules::auth::{CurrentUser, require_admin};
@@ -33,7 +33,7 @@ async fn search_entries(
     user: CurrentUser,
     AppQuery(query): AppQuery<PeriodFilterQuery>,
 ) -> AppResult<Json<Vec<TimeEntry>>> {
-    Ok(Json(service::search(&state.db, &user, query).await?))
+    Ok(Json(queries::search(&state.db, &user, query).await?))
 }
 
 async fn export_entries(
@@ -41,14 +41,14 @@ async fn export_entries(
     user: CurrentUser,
     AppQuery(query): AppQuery<PeriodFilterQuery>,
 ) -> AppResult<CsvDocument> {
-    service::export(&state.db, &user, query).await
+    queries::export(&state.db, &user, query).await
 }
 
 async fn active_timers(
     State(state): State<AppState>,
     user: CurrentUser,
 ) -> AppResult<Json<Vec<TimeEntry>>> {
-    Ok(Json(service::active(&state.db, &user).await?))
+    Ok(Json(queries::active(&state.db, &user).await?))
 }
 
 async fn start_timer(
@@ -88,8 +88,9 @@ async fn update_entry(
 
 async fn delete_entry(
     State(state): State<AppState>,
+    user: CurrentUser,
     AppPath(id): AppPath<Uuid>,
 ) -> AppResult<Json<SuccessResponse>> {
-    service::delete(&state.db, id).await?;
+    service::delete(&state.db, &user, id).await?;
     Ok(Json(SuccessResponse::ok()))
 }

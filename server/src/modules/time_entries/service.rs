@@ -1,20 +1,14 @@
-use chrono_tz::Tz;
 use sqlx::PgPool;
 use uuid::Uuid;
 
 use super::db;
-use super::export::entries_csv;
+use super::queries::{active_employee, get_entry};
 use super::rules::{ensure_time_changes_allowed, ensure_valid_period, map_write_error};
 use super::types::{ManualEntryDto, StartTimerDto, TimeEntry, TimeEntryStatus, UpdateTimeEntryDto};
 use crate::error::{AppError, AppResult};
+use crate::modules::audit::{self, Actor, AuditAction};
 use crate::modules::auth::CurrentUser;
-use crate::modules::employees::{self, Employee};
-use crate::shared::csv::CsvDocument;
-use crate::shared::filter::PeriodFilterQuery;
 
-const EMPLOYEE_NOT_FOUND_MESSAGE: &str = "Указанный сотрудник не существует";
-const EMPLOYEE_INACTIVE_MESSAGE: &str = "Сотрудник деактивирован";
-const ENTRY_NOT_FOUND_MESSAGE: &str = "Запись таймера не найдена";
 const ENTRY_NOT_FOUND_FOR_DELETE_MESSAGE: &str = "Запись не найдена для удаления";
 const ALREADY_STOPPED_MESSAGE: &str = "Этот таймер уже был остановлен ранее";
 const ENTRY_CHANGED_MESSAGE: &str = "Запись изменилась, обновите страницу и повторите";
@@ -31,21 +25,31 @@ pub async fn start(pool: &PgPool, user: &CurrentUser, dto: StartTimerDto) -> App
         )));
     }
 
-    db::insert_running(pool, &timer).await.map_err(map_write_error)
+    let mut tx = pool.begin().await?;
+    let entry = db::insert_running(&mut *tx, &timer).await.map_err(map_write_error)?;
+    let changes = audit::changes(None, Some(&entry));
+    audit::record(&mut *tx, &Actor::user(user), AuditAction::Start, &entry, changes).await?;
+    tx.commit().await?;
+    Ok(entry)
 }
 
 pub async fn stop(pool: &PgPool, user: &CurrentUser, id: Uuid) -> AppResult<TimeEntry> {
-    let entry = get_entry(pool, id).await?;
-    user.ensure_can_act_for(entry.employee_id)?;
+    let before = get_entry(pool, id).await?;
+    user.ensure_can_act_for(before.employee_id)?;
 
-    if entry.status != TimeEntryStatus::Running {
+    if before.status != TimeEntryStatus::Running {
         return Err(AppError::conflict(ALREADY_STOPPED_MESSAGE));
     }
 
-    db::stop(pool, id)
+    let mut tx = pool.begin().await?;
+    let entry = db::stop(&mut *tx, id)
         .await
         .map_err(map_write_error)?
-        .ok_or_else(|| AppError::conflict(ALREADY_STOPPED_MESSAGE))
+        .ok_or_else(|| AppError::conflict(ALREADY_STOPPED_MESSAGE))?;
+    let changes = audit::changes(Some(&before), Some(&entry));
+    audit::record(&mut *tx, &Actor::user(user), AuditAction::Stop, &entry, changes).await?;
+    tx.commit().await?;
+    Ok(entry)
 }
 
 pub async fn update(
@@ -55,71 +59,45 @@ pub async fn update(
     dto: UpdateTimeEntryDto,
 ) -> AppResult<TimeEntry> {
     let changes = dto.validate()?;
-    let entry = get_entry(pool, id).await?;
-    user.ensure_can_act_for(entry.employee_id)?;
-    ensure_time_changes_allowed(entry.status, &changes)?;
+    let before = get_entry(pool, id).await?;
+    user.ensure_can_act_for(before.employee_id)?;
+    ensure_time_changes_allowed(before.status, &changes)?;
 
-    db::update(pool, id, entry.status, &changes)
+    let mut tx = pool.begin().await?;
+    let entry = db::update(&mut *tx, id, before.status, &changes)
         .await
         .map_err(map_write_error)?
-        .ok_or_else(|| AppError::conflict(ENTRY_CHANGED_MESSAGE))
+        .ok_or_else(|| AppError::conflict(ENTRY_CHANGED_MESSAGE))?;
+    let diff = audit::changes(Some(&before), Some(&entry));
+    audit::record(&mut *tx, &Actor::user(user), AuditAction::Update, &entry, diff).await?;
+    tx.commit().await?;
+    Ok(entry)
 }
 
 pub async fn create_manual(pool: &PgPool, user: &CurrentUser, dto: ManualEntryDto) -> AppResult<TimeEntry> {
-    let entry = dto.validate()?;
-    user.ensure_can_act_for(entry.employee_id)?;
-    ensure_valid_period(entry.start_time, entry.end_time)?;
-    active_employee(pool, entry.employee_id).await?;
+    let new_entry = dto.validate()?;
+    user.ensure_can_act_for(new_entry.employee_id)?;
+    ensure_valid_period(new_entry.start_time, new_entry.end_time)?;
+    active_employee(pool, new_entry.employee_id).await?;
 
-    db::insert_completed(pool, &entry).await.map_err(map_write_error)
+    let mut tx = pool.begin().await?;
+    let entry = db::insert_completed(&mut *tx, &new_entry).await.map_err(map_write_error)?;
+    let changes = audit::changes(None, Some(&entry));
+    audit::record(&mut *tx, &Actor::user(user), AuditAction::Create, &entry, changes).await?;
+    tx.commit().await?;
+    Ok(entry)
 }
 
-pub async fn active(pool: &PgPool, user: &CurrentUser) -> AppResult<Vec<TimeEntry>> {
-    match user.scoped_employee(None)? {
-        None => Ok(db::find_all_running(pool).await?),
-        Some(own_id) => Ok(db::find_running_by_employee(pool, own_id).await?.into_iter().collect()),
-    }
-}
-
-pub async fn search(pool: &PgPool, user: &CurrentUser, query: PeriodFilterQuery) -> AppResult<Vec<TimeEntry>> {
-    scoped_search(pool, user, query).await.map(|(entries, _)| entries)
-}
-
-pub async fn export(pool: &PgPool, user: &CurrentUser, query: PeriodFilterQuery) -> AppResult<CsvDocument> {
-    let (entries, timezone) = scoped_search(pool, user, query).await?;
-    Ok(entries_csv(&entries, timezone))
-}
-
-pub async fn delete(pool: &PgPool, id: Uuid) -> AppResult<()> {
-    match db::delete(pool, id).await? {
-        true => Ok(()),
-        false => Err(AppError::not_found(ENTRY_NOT_FOUND_FOR_DELETE_MESSAGE)),
-    }
-}
-
-async fn scoped_search(
-    pool: &PgPool,
-    user: &CurrentUser,
-    query: PeriodFilterQuery,
-) -> AppResult<(Vec<TimeEntry>, Tz)> {
-    let mut filter = query.validate()?;
-    filter.employee_id = user.scoped_employee(filter.employee_id)?;
-    let entries = db::search(pool, &filter).await?;
-    Ok((entries, filter.timezone))
-}
-
-async fn get_entry(pool: &PgPool, id: Uuid) -> AppResult<TimeEntry> {
-    db::find_by_id(pool, id)
+pub async fn delete(pool: &PgPool, user: &CurrentUser, id: Uuid) -> AppResult<()> {
+    let mut tx = pool.begin().await?;
+    let before = db::find_by_id(&mut *tx, id)
         .await?
-        .ok_or_else(|| AppError::not_found(ENTRY_NOT_FOUND_MESSAGE))
-}
-
-async fn active_employee(pool: &PgPool, id: Uuid) -> AppResult<Employee> {
-    let employee = employees::find_by_id(pool, id)
-        .await?
-        .ok_or_else(|| AppError::validation(EMPLOYEE_NOT_FOUND_MESSAGE))?;
-    match employee.is_active {
-        true => Ok(employee),
-        false => Err(AppError::validation(EMPLOYEE_INACTIVE_MESSAGE)),
+        .ok_or_else(|| AppError::not_found(ENTRY_NOT_FOUND_FOR_DELETE_MESSAGE))?;
+    if !db::delete(&mut *tx, id).await? {
+        return Err(AppError::not_found(ENTRY_NOT_FOUND_FOR_DELETE_MESSAGE));
     }
+    let changes = audit::changes(Some(&before), None);
+    audit::record(&mut *tx, &Actor::user(user), AuditAction::Delete, &before, changes).await?;
+    tx.commit().await?;
+    Ok(())
 }

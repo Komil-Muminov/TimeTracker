@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
+import { DeleteOutlined, EditOutlined, HistoryOutlined } from '@ant-design/icons';
 import { Button, Popconfirm, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { ITimeEntry, StatusBadge, TimeEntryStatuses } from '@/entities/time-entry';
@@ -8,14 +8,16 @@ import { If, Tooltip } from '@/shared/ui';
 const AUTO_STOP_HINT = 'Таймер был забыт и остановлен автоматически по лимиту длительности';
 
 interface ICreateColumnsParams {
-  canDelete: boolean;
+  isAdmin: boolean;
   onEdit: (entry: ITimeEntry) => void;
+  onHistory: (entry: ITimeEntry) => void;
   onDelete: (id: string) => void;
 }
 
 export const createTimeEntryColumns = ({
-  canDelete,
+  isAdmin,
   onEdit,
+  onHistory,
   onDelete
 }: ICreateColumnsParams): ColumnsType<ITimeEntry> => [
   {
@@ -91,7 +93,15 @@ export const createTimeEntryColumns = ({
             className="text-slate-500! hover:text-sky-600! hover:bg-sky-50!"
           />
         </Tooltip>
-        <If condition={canDelete}>
+        <If condition={isAdmin}>
+          <Tooltip title="История изменений">
+            <Button
+              type="text"
+              icon={<HistoryOutlined />}
+              onClick={() => onHistory(record)}
+              className="text-slate-500! hover:text-indigo-600! hover:bg-indigo-50!"
+            />
+          </Tooltip>
           <Popconfirm
             title="Удалить запись?"
             description="Вы уверены, что хотите удалить эту запись о времени?"

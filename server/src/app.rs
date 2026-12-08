@@ -7,7 +7,7 @@ use tower_http::trace::TraceLayer;
 
 use crate::config::AppConfig;
 use crate::error::AppError;
-use crate::modules::{auth, employees, reports, time_entries};
+use crate::modules::{audit, auth, employees, reports, time_entries};
 use crate::state::AppState;
 
 const ROUTE_NOT_FOUND_MESSAGE: &str = "Маршрут не найден";
@@ -24,6 +24,7 @@ pub fn build_router(state: AppState, config: &AppConfig) -> Result<Router, Inval
         .nest("/employees", employees::router())
         .nest("/time-entries", time_entries::router())
         .nest("/reports", reports::router())
+        .nest("/audit", audit::router())
         .route_layer(from_fn_with_state(state.clone(), auth::auth_middleware));
 
     let api = Router::new()

@@ -1,3 +1,4 @@
+mod audit;
 mod db;
 mod routes;
 mod service;

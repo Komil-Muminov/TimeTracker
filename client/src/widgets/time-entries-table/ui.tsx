@@ -1,5 +1,6 @@
 import { App, Table } from 'antd';
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { Suspense, useCallback, useMemo, useState } from 'react';
+import { AuditEntities, IAuditRecord, IAuditTarget } from '@/entities/audit';
 import { IEmployee } from '@/entities/employee';
 import { ICreateManualEntryDto, ITimeEntry, IUpdateTimeEntryDto } from '@/entities/time-entry';
 import { isAdminUser, useCurrentUser } from '@/entities/user';
@@ -13,14 +14,26 @@ import { createTimeEntryColumns } from './lib';
 import { ITimeEntriesWidgetProps, TEntriesFilterState, TUpdateEntryVariables } from './model';
 import { RenderEntriesTopBar } from './ui/renderJSX';
 
-const ENTRY_CACHE_KEYS = [CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY];
+const AuditHistoryDrawer = React.lazy(() =>
+  import('@/features/audit-history-drawer').then((module) => ({ default: module.AuditHistoryDrawer }))
+);
+
+const ENTRY_CACHE_KEYS = [CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY, CacheKeys.AUDIT];
 
 export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className = '' }) => {
   const { message } = App.useApp();
-  const canDelete = isAdminUser(useCurrentUser());
+  const isAdmin = isAdminUser(useCurrentUser());
   const [filter, setFilter] = useState<TEntriesFilterState>({});
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
   const [editingEntry, setEditingEntry] = useState<ITimeEntry | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<IAuditTarget | null>(null);
+
+  const { data: history = [], isLoading: isHistoryLoading } = useGetQuery<IAuditRecord[]>({
+    key: CacheKeys.AUDIT,
+    url: ApiRoutes.AUDIT_SEARCH,
+    params: { entityType: historyTarget?.entityType, entityId: historyTarget?.entityId },
+    enabled: Boolean(historyTarget)
+  });
 
   const { data: employees = [] } = useGetQuery<IEmployee[]>({
     key: CacheKeys.EMPLOYEES,
@@ -75,6 +88,14 @@ export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className
 
   const handleEdit = useCallback((entry: ITimeEntry) => setEditingEntry(entry), []);
 
+  const handleHistory = useCallback(
+    (entry: ITimeEntry) =>
+      setHistoryTarget({ entityType: AuditEntities.TIME_ENTRY, entityId: entry.id, title: entry.taskDescription }),
+    []
+  );
+
+  const handleCloseHistory = useCallback(() => setHistoryTarget(null), []);
+
   const handleCloseEdit = useCallback(() => setEditingEntry(null), []);
 
   const handleSubmitEdit = useCallback(
@@ -95,8 +116,8 @@ export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className
   const handleResetFilter = useCallback(() => setFilter({}), []);
 
   const columns = useMemo(
-    () => createTimeEntryColumns({ canDelete, onEdit: handleEdit, onDelete: handleDelete }),
-    [canDelete, handleEdit, handleDelete]
+    () => createTimeEntryColumns({ isAdmin, onEdit: handleEdit, onHistory: handleHistory, onDelete: handleDelete }),
+    [isAdmin, handleEdit, handleHistory, handleDelete]
   );
 
   return (
@@ -145,6 +166,17 @@ export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className
         onClose={handleCloseEdit}
         onSubmit={handleSubmitEdit}
       />
+
+      <If condition={historyTarget}>
+        <Suspense>
+          <AuditHistoryDrawer
+            target={historyTarget}
+            records={history}
+            isLoading={isHistoryLoading}
+            onClose={handleCloseHistory}
+          />
+        </Suspense>
+      </If>
     </div>
   );
 };

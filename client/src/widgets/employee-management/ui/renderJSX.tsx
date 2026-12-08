@@ -1,4 +1,4 @@
-import { CheckCircleOutlined, EditOutlined, PlusOutlined, StopOutlined } from '@ant-design/icons';
+import { CheckCircleOutlined, EditOutlined, HistoryOutlined, PlusOutlined, StopOutlined } from '@ant-design/icons';
 import { Button, Popconfirm, Segmented } from 'antd';
 import React from 'react';
 import { EmployeeCard, IEmployee } from '@/entities/employee';
@@ -15,6 +15,7 @@ interface IHeaderProps {
 interface IGridProps {
   employees: IEmployee[];
   onEdit: (employee: IEmployee) => void;
+  onHistory: (employee: IEmployee) => void;
   onDeactivate: (id: string) => void;
   onActivate: (id: string) => void;
 }
@@ -57,7 +58,7 @@ export const RenderEmployeesHeader: React.FC<IHeaderProps> = ({ count, visibilit
   );
 };
 
-export const RenderEmployeesGrid: React.FC<IGridProps> = ({ employees, onEdit, onDeactivate, onActivate }) => {
+export const RenderEmployeesGrid: React.FC<IGridProps> = ({ employees, onEdit, onHistory, onDeactivate, onActivate }) => {
   return (
     <div className="employee-management__grid grid! grid-cols-1! md:grid-cols-2! lg:grid-cols-3! gap-4!">
       {employees.map((employee) => (
@@ -72,6 +73,14 @@ export const RenderEmployeesGrid: React.FC<IGridProps> = ({ employees, onEdit, o
                   icon={<EditOutlined />}
                   onClick={() => onEdit(employee)}
                   className="text-slate-500! hover:text-sky-600! hover:bg-sky-50!"
+                />
+              </Tooltip>
+              <Tooltip title="История изменений">
+                <Button
+                  type="text"
+                  icon={<HistoryOutlined />}
+                  onClick={() => onHistory(employee)}
+                  className="text-slate-500! hover:text-indigo-600! hover:bg-indigo-50!"
                 />
               </Tooltip>
               <If condition={employee.isActive}>

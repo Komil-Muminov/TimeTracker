@@ -120,32 +120,32 @@ pub async fn delete(executor: impl PgExecutor<'_>, id: Uuid) -> sqlx::Result<boo
     Ok(result.rows_affected() > 0)
 }
 
-pub async fn stop_running_for_employee(executor: impl PgExecutor<'_>, employee_id: Uuid) -> sqlx::Result<u64> {
-    let result = sqlx::query!(
+pub async fn stop_running_for_employee(executor: impl PgExecutor<'_>, employee_id: Uuid) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar!(
         r#"
         UPDATE time_entries
         SET end_time = greatest(now(), start_time), status = 'completed'
         WHERE employee_id = $1 AND status = 'running'
+        RETURNING id
         "#,
         employee_id,
     )
-    .execute(executor)
-    .await?;
-    Ok(result.rows_affected())
+    .fetch_all(executor)
+    .await
 }
 
-pub async fn auto_stop_stale(executor: impl PgExecutor<'_>, max_hours: i32) -> sqlx::Result<u64> {
-    let result = sqlx::query!(
+pub async fn auto_stop_stale(executor: impl PgExecutor<'_>, max_hours: i32) -> sqlx::Result<Vec<Uuid>> {
+    sqlx::query_scalar!(
         r#"
         UPDATE time_entries
         SET end_time = start_time + make_interval(hours => $1),
             status = 'completed',
             auto_stopped = true
         WHERE status = 'running' AND start_time + make_interval(hours => $1) <= now()
+        RETURNING id
         "#,
         max_hours,
     )
-    .execute(executor)
-    .await?;
-    Ok(result.rows_affected())
+    .fetch_all(executor)
+    .await
 }

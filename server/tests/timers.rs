@@ -5,7 +5,7 @@ use common::TestApp;
 use serde_json::json;
 use sqlx::PgPool;
 use tokio::task::JoinSet;
-use timetracker_server::modules::time_entries::auto_stop_stale;
+use timetracker_server::modules::time_entries::run_auto_stop;
 
 const MAX_TIMER_HOURS: i32 = 12;
 
@@ -135,7 +135,7 @@ async fn stale_timers_are_auto_stopped_at_limit(pool: PgPool) {
     .await
     .expect("забытый таймер вставлен");
 
-    let stopped = auto_stop_stale(&pool, MAX_TIMER_HOURS).await.expect("автостоп выполнен");
+    let stopped = run_auto_stop(&pool, MAX_TIMER_HOURS).await.expect("автостоп выполнен");
     let entries = app.get(&format!("/api/time-entries/search?employeeId={id}"), &admin).await.json();
 
     assert_eq!(stopped, 1);

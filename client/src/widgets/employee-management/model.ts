@@ -24,5 +24,6 @@ export const STATUS_CACHE_KEYS = [
   CacheKeys.ACTIVE_TIMERS,
   CacheKeys.TIME_ENTRIES,
   CacheKeys.REPORTS_SUMMARY,
-  CacheKeys.REPORTS_DAILY
+  CacheKeys.REPORTS_DAILY,
+  CacheKeys.AUDIT
 ];

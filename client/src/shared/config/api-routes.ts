@@ -22,5 +22,7 @@ export const ApiRoutes = {
   REPORTS_SUMMARY: '/api/reports/summary',
   REPORTS_DAILY: '/api/reports/daily',
   REPORTS_EXPORT_SUMMARY: '/api/reports/export-summary',
-  REPORTS_EXPORT_DAILY: '/api/reports/export-daily'
+  REPORTS_EXPORT_DAILY: '/api/reports/export-daily',
+
+  AUDIT_SEARCH: '/api/audit/search'
 } as const;

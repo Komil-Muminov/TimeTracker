@@ -1,15 +1,17 @@
-use sqlx::PgPool;
+use sqlx::{PgConnection, PgPool};
 use uuid::Uuid;
 
 use super::db;
 use super::types::{Employee, EmployeeDto, EmployeeSearchQuery};
 use crate::error::{AppError, AppResult};
+use crate::modules::audit::{self, Actor, AuditAction};
 use crate::modules::auth::{self, CurrentUser};
 use crate::modules::time_entries;
 
 const NOT_FOUND_MESSAGE: &str = "Сотрудник не найден";
 const ALREADY_INACTIVE_MESSAGE: &str = "Сотрудник уже деактивирован";
 const ALREADY_ACTIVE_MESSAGE: &str = "Сотрудник уже активен";
+const PASSWORD_FIELD: &str = "password";
 
 pub async fn search(pool: &PgPool, user: &CurrentUser, query: EmployeeSearchQuery) -> AppResult<Vec<Employee>> {
     match user.scoped_employee(None)? {
@@ -18,66 +20,83 @@ pub async fn search(pool: &PgPool, user: &CurrentUser, query: EmployeeSearchQuer
     }
 }
 
-pub async fn create(pool: &PgPool, dto: EmployeeDto) -> AppResult<Employee> {
+pub async fn create(pool: &PgPool, actor: &Actor, dto: EmployeeDto) -> AppResult<Employee> {
     let (new_employee, credentials_dto) = dto.validate()?;
     let credentials = auth::prepare_credentials(credentials_dto).await?;
 
     let mut tx = pool.begin().await?;
-    let employee = db::insert(&mut *tx, &new_employee).await?;
-    auth::create_employee_user(&mut *tx, employee.id, &credentials).await?;
+    let inserted = db::insert(&mut *tx, &new_employee).await?;
+    auth::create_employee_user(&mut *tx, inserted.id, &credentials).await?;
+    let employee = Employee { login: Some(credentials.login), ..inserted };
+    let changes = audit::changes(None, Some(&employee));
+    audit::record(&mut *tx, actor, AuditAction::Create, &employee, changes).await?;
     tx.commit().await?;
-
-    Ok(Employee {
-        login: Some(credentials.login),
-        ..employee
-    })
+    Ok(employee)
 }
 
-pub async fn update(pool: &PgPool, id: Uuid, dto: EmployeeDto) -> AppResult<Employee> {
+pub async fn update(pool: &PgPool, actor: &Actor, id: Uuid, dto: EmployeeDto) -> AppResult<Employee> {
     let (changes, access_dto) = dto.validate()?;
     let access_changes = auth::prepare_access_changes(access_dto).await?;
+    let is_password_changed = access_changes.password_hash.is_some();
 
     let mut tx = pool.begin().await?;
-    let employee = db::update(&mut *tx, id, &changes)
+    let before = fetch_employee(&mut tx, id).await?;
+    let updated = db::update(&mut *tx, id, &changes)
         .await?
         .ok_or_else(|| AppError::not_found(NOT_FOUND_MESSAGE))?;
     let login = auth::apply_employee_access(&mut tx, id, access_changes).await?;
-    tx.commit().await?;
+    let employee = Employee { login, ..updated };
 
-    Ok(Employee { login, ..employee })
+    let mut diff = audit::changes(Some(&before), Some(&employee));
+    if is_password_changed {
+        audit::mark_secret_changed(&mut diff, PASSWORD_FIELD);
+    }
+    audit::record(&mut *tx, actor, AuditAction::Update, &employee, diff).await?;
+    tx.commit().await?;
+    Ok(employee)
 }
 
-pub async fn deactivate(pool: &PgPool, id: Uuid) -> AppResult<Employee> {
+pub async fn deactivate(pool: &PgPool, actor: &Actor, id: Uuid) -> AppResult<Employee> {
     let mut tx = pool.begin().await?;
+    let before = fetch_employee(&mut tx, id).await?;
     if !db::deactivate(&mut *tx, id).await? {
-        return Err(state_error(pool, id, ALREADY_INACTIVE_MESSAGE).await);
+        return Err(AppError::conflict(ALREADY_INACTIVE_MESSAGE));
     }
-    time_entries::stop_running_for_employee(&mut *tx, id).await?;
+    time_entries::stop_running_for_employee(&mut tx, id, actor).await?;
+    let employee = finish_state_change(&mut tx, actor, AuditAction::Deactivate, &before).await?;
     tx.commit().await?;
-    get_by_id(pool, id).await
+    Ok(employee)
 }
 
-pub async fn activate(pool: &PgPool, id: Uuid) -> AppResult<Employee> {
-    if !db::activate(pool, id).await? {
-        return Err(state_error(pool, id, ALREADY_ACTIVE_MESSAGE).await);
+pub async fn activate(pool: &PgPool, actor: &Actor, id: Uuid) -> AppResult<Employee> {
+    let mut tx = pool.begin().await?;
+    let before = fetch_employee(&mut tx, id).await?;
+    if !db::activate(&mut *tx, id).await? {
+        return Err(AppError::conflict(ALREADY_ACTIVE_MESSAGE));
     }
-    get_by_id(pool, id).await
+    let employee = finish_state_change(&mut tx, actor, AuditAction::Activate, &before).await?;
+    tx.commit().await?;
+    Ok(employee)
 }
 
 pub async fn find_by_id(pool: &PgPool, id: Uuid) -> AppResult<Option<Employee>> {
     Ok(db::find_by_id(pool, id).await?)
 }
 
-async fn get_by_id(pool: &PgPool, id: Uuid) -> AppResult<Employee> {
-    db::find_by_id(pool, id)
-        .await?
-        .ok_or_else(|| AppError::not_found(NOT_FOUND_MESSAGE))
+async fn finish_state_change(
+    conn: &mut PgConnection,
+    actor: &Actor,
+    action: AuditAction,
+    before: &Employee,
+) -> AppResult<Employee> {
+    let employee = fetch_employee(conn, before.id).await?;
+    let changes = audit::changes(Some(before), Some(&employee));
+    audit::record(&mut *conn, actor, action, &employee, changes).await?;
+    Ok(employee)
 }
 
-async fn state_error(pool: &PgPool, id: Uuid, conflict_message: &str) -> AppError {
-    match db::find_by_id(pool, id).await {
-        Ok(Some(_)) => AppError::conflict(conflict_message),
-        Ok(None) => AppError::not_found(NOT_FOUND_MESSAGE),
-        Err(err) => AppError::from(err),
-    }
+async fn fetch_employee(conn: &mut PgConnection, id: Uuid) -> AppResult<Employee> {
+    db::find_by_id(&mut *conn, id)
+        .await?
+        .ok_or_else(|| AppError::not_found(NOT_FOUND_MESSAGE))
 }

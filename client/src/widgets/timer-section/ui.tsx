@@ -36,6 +36,7 @@ export const TimerSectionWidget: React.FC<ITimerSectionProps> = ({
 			CacheKeys.TIME_ENTRIES,
 			CacheKeys.REPORTS_SUMMARY,
 			CacheKeys.REPORTS_DAILY,
+			CacheKeys.AUDIT,
 		],
 		onSuccess: () => {
 			message.success("Таймер успешно запущен!");
@@ -56,6 +57,7 @@ export const TimerSectionWidget: React.FC<ITimerSectionProps> = ({
 			CacheKeys.TIME_ENTRIES,
 			CacheKeys.REPORTS_SUMMARY,
 			CacheKeys.REPORTS_DAILY,
+			CacheKeys.AUDIT,
 		],
 		onSuccess: (data) => {
 			message.success(`Таймер остановлен! Задача: "${data.taskDescription}"`);

@@ -1,6 +1,7 @@
 import { UserAddOutlined } from '@ant-design/icons';
 import { App, Button, Spin } from 'antd';
-import React, { useCallback, useState } from 'react';
+import React, { Suspense, useCallback, useState } from 'react';
+import { AuditEntities, IAuditRecord, IAuditTarget } from '@/entities/audit';
 import { ICreateEmployeeDto, IEmployee, IUpdateEmployeeDto } from '@/entities/employee';
 import { EmployeeFormModal, IEmployeeFormValues } from '@/features/employee-form';
 import { useGetQuery, useMutationQuery } from '@/shared/api';
@@ -16,10 +17,15 @@ import {
 } from './model';
 import { RenderEmployeesGrid, RenderEmployeesHeader } from './ui/renderJSX';
 
+const AuditHistoryDrawer = React.lazy(() =>
+  import('@/features/audit-history-drawer').then((module) => ({ default: module.AuditHistoryDrawer }))
+);
+
 export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ className = '' }) => {
   const { message } = App.useApp();
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<IEmployee | null>(null);
+  const [historyTarget, setHistoryTarget] = useState<IAuditTarget | null>(null);
   const [visibility, setVisibility] = useState<TEmployeeVisibility>(EmployeeVisibility.ACTIVE);
 
   const { data: employees = [], isLoading } = useGetQuery<IEmployee[]>({
@@ -28,10 +34,17 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
     params: { includeInactive: visibility === EmployeeVisibility.ALL }
   });
 
+  const { data: history = [], isLoading: isHistoryLoading } = useGetQuery<IAuditRecord[]>({
+    key: CacheKeys.AUDIT,
+    url: ApiRoutes.AUDIT_SEARCH,
+    params: { entityType: historyTarget?.entityType, entityId: historyTarget?.entityId },
+    enabled: Boolean(historyTarget)
+  });
+
   const { mutate: createEmployee, isPending: isCreating } = useMutationQuery<IEmployee, ICreateEmployeeDto>({
     url: ApiRoutes.EMPLOYEES_CREATE,
     method: 'POST',
-    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY],
+    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY, CacheKeys.AUDIT],
     onSuccess: (data) => {
       message.success(`Сотрудник ${data.name} успешно добавлен!`);
       setIsModalOpen(false);
@@ -42,7 +55,7 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
   const { mutate: updateEmployee, isPending: isUpdating } = useMutationQuery<IEmployee, TUpdateEmployeeVariables>({
     url: ({ id }) => ApiRoutes.EMPLOYEES_UPDATE(id),
     method: 'PATCH',
-    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY],
+    invalidateKeys: [CacheKeys.EMPLOYEES, CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS, CacheKeys.REPORTS_SUMMARY, CacheKeys.REPORTS_DAILY, CacheKeys.AUDIT],
     onSuccess: (data) => {
       message.success(`Данные сотрудника ${data.name} сохранены`);
       setIsModalOpen(false);
@@ -75,6 +88,14 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
     setEditingEmployee(employee);
     setIsModalOpen(true);
   }, []);
+
+  const handleHistory = useCallback(
+    (employee: IEmployee) =>
+      setHistoryTarget({ entityType: AuditEntities.EMPLOYEE, entityId: employee.id, title: employee.name }),
+    []
+  );
+
+  const handleCloseHistory = useCallback(() => setHistoryTarget(null), []);
 
   const handleCloseModal = useCallback(() => {
     setIsModalOpen(false);
@@ -129,6 +150,7 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
         <RenderEmployeesGrid
           employees={employees}
           onEdit={handleOpenEdit}
+          onHistory={handleHistory}
           onDeactivate={handleDeactivate}
           onActivate={handleActivate}
         />
@@ -141,6 +163,17 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
         onClose={handleCloseModal}
         onSubmit={handleSubmit}
       />
+
+      <If condition={historyTarget}>
+        <Suspense>
+          <AuditHistoryDrawer
+            target={historyTarget}
+            records={history}
+            isLoading={isHistoryLoading}
+            onClose={handleCloseHistory}
+          />
+        </Suspense>
+      </If>
     </div>
   );
 };
