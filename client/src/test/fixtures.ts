@@ -1,0 +1,37 @@
+import { IEmployee } from '@/entities/employee';
+import { IDailyReportRow } from '@/entities/report';
+import { ITimeEntry, TimeEntryStatuses } from '@/entities/time-entry';
+
+export const buildEmployee = (overrides: Partial<IEmployee> = {}): IEmployee => ({
+  id: 'employee-1',
+  name: 'Иван Петров',
+  position: 'Разработчик',
+  department: 'Разработка',
+  login: 'ivan',
+  isActive: true,
+  createdAt: '2026-11-01T09:00:00Z',
+  ...overrides
+});
+
+export const buildTimeEntry = (overrides: Partial<ITimeEntry> = {}): ITimeEntry => ({
+  id: 'entry-1',
+  employeeId: 'employee-1',
+  employeeName: 'Иван Петров',
+  taskDescription: 'Разработка API',
+  startTime: '2026-11-10T06:00:00Z',
+  endTime: '2026-11-10T08:00:00Z',
+  durationSeconds: 7_200,
+  status: TimeEntryStatuses.COMPLETED,
+  createdAt: '2026-11-10T08:00:00Z',
+  autoStopped: false,
+  ...overrides
+});
+
+export const buildDailyRow = (overrides: Partial<IDailyReportRow> = {}): IDailyReportRow => ({
+  employeeId: 'employee-1',
+  employeeName: 'Иван Петров',
+  day: '2026-11-10',
+  totalDurationSeconds: 10_800,
+  entriesCount: 2,
+  ...overrides
+});
