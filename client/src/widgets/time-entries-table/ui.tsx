@@ -3,6 +3,7 @@ import { App, Button, Table } from 'antd';
 import React, { useCallback, useMemo, useState } from 'react';
 import { IEmployee } from '@/entities/employee';
 import { ICreateManualEntryDto, ITimeEntry } from '@/entities/time-entry';
+import { isAdminUser, useCurrentUser } from '@/entities/user';
 import { IPeriodFilterValue, PeriodFilter } from '@/features/period-filter';
 import { TimeEntryManualModal } from '@/features/time-entry-manual';
 import { useGetQuery, useMutationQuery } from '@/shared/api';
@@ -13,6 +14,7 @@ import { ITimeEntriesWidgetProps, TEntriesFilterState } from './model';
 
 export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className = '' }) => {
   const { message } = App.useApp();
+  const canDelete = isAdminUser(useCurrentUser());
   const [filter, setFilter] = useState<TEntriesFilterState>({});
   const [isManualModalOpen, setIsManualModalOpen] = useState(false);
 
@@ -71,8 +73,8 @@ export const TimeEntriesWidget: React.FC<ITimeEntriesWidgetProps> = ({ className
   }, []);
 
   const columns = useMemo(() => {
-    return createTimeEntryColumns({ onDelete: handleDelete });
-  }, [handleDelete]);
+    return createTimeEntryColumns({ canDelete, onDelete: handleDelete });
+  }, [canDelete, handleDelete]);
 
   return (
     <div className={`time-entries-widget__wrapper flex! flex-col! gap-5! ${className}`}>

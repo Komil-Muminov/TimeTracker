@@ -1,6 +1,7 @@
 import { UserOutlined } from '@ant-design/icons';
 import { Tag } from 'antd';
 import React from 'react';
+import { If } from '@/shared/ui';
 import { IEmployee } from './model';
 
 interface IProps {
@@ -27,6 +28,11 @@ export const EmployeeCard: React.FC<IProps> = ({ employee, action }) => {
               {employee.department}
             </Tag>
           </div>
+          <If condition={employee.login}>
+            <div className="employee-card__login text-xs! text-slate-400! font-mono! mt-1!">
+              @{employee.login}
+            </div>
+          </If>
         </div>
       </div>
       <div className="employee-card__action">{action}</div>

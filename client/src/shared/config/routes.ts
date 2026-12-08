@@ -5,3 +5,5 @@ export const AppRoutes = {
 } as const;
 
 export type TAppRoutes = (typeof AppRoutes)[keyof typeof AppRoutes];
+
+export const AdminOnlyRoutes: readonly TAppRoutes[] = [AppRoutes.EMPLOYEES, AppRoutes.REPORTS];

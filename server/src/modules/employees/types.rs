@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::error::AppResult;
+use crate::modules::auth::CredentialsDto;
 use crate::shared::validation::{TextRule, required_text};
 
 const NAME_RULE: TextRule = TextRule {
@@ -28,6 +29,7 @@ pub struct Employee {
     pub name: String,
     pub position: String,
     pub department: String,
+    pub login: Option<String>,
     pub created_at: DateTime<Utc>,
 }
 
@@ -40,6 +42,10 @@ pub struct CreateEmployeeDto {
     pub position: Option<String>,
     #[serde(default)]
     pub department: Option<String>,
+    #[serde(default)]
+    pub login: Option<String>,
+    #[serde(default)]
+    pub password: Option<String>,
 }
 
 #[derive(Debug)]
@@ -50,11 +56,16 @@ pub struct NewEmployee {
 }
 
 impl CreateEmployeeDto {
-    pub fn validate(self) -> AppResult<NewEmployee> {
-        Ok(NewEmployee {
+    pub fn validate(self) -> AppResult<(NewEmployee, CredentialsDto)> {
+        let employee = NewEmployee {
             name: required_text(self.name, &NAME_RULE)?,
             position: required_text(self.position, &POSITION_RULE)?,
             department: required_text(self.department, &DEPARTMENT_RULE)?,
-        })
+        };
+        let credentials = CredentialsDto {
+            login: self.login,
+            password: self.password,
+        };
+        Ok((employee, credentials))
     }
 }

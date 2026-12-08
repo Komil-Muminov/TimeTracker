@@ -27,6 +27,13 @@ npm run dev
 
 При старте сервер сам применяет миграции из `server/migrations/`. Если `SEED_DEMO_DATA=true`, пустая база наполняется тестовыми сотрудниками и демо-записями.
 
+### 🔐 Вход и роли
+
+- **Администратор** создаётся при первом старте из `ADMIN_LOGIN` / `ADMIN_PASSWORD` в `.env`. Ему доступно всё: сотрудники, все записи, отчёты, удаление записей.
+- **Сотрудник** получает логин и пароль от админа при создании карточки. Он видит и ведёт только свои таймеры и записи. Сотрудники и отчёты ему недоступны.
+- **Демо-учётки** (при `SEED_DEMO_DATA=true`): `smirnov`, `vasilyeva`, `kuznetsov` с паролем из `DEMO_USER_PASSWORD`.
+- Сессия хранится в JWT внутри `httpOnly` cookie (`SameSite=Strict`), JavaScript к токену доступа не имеет. В production задайте длинный случайный `JWT_SECRET` и `COOKIE_SECURE=true`.
+
 > SQL-запросы проверяются при компиляции. После изменения любого запроса выполните в `server/` команду `cargo sqlx prepare` (нужен `cargo install sqlx-cli --no-default-features --features postgres,rustls` и запущенная БД) и закоммитьте папку `.sqlx/`.
 
 ---

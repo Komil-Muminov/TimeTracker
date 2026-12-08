@@ -7,12 +7,19 @@ import { formatDateTime, formatDurationHuman } from '@/shared/lib';
 import { Tooltip } from '@/shared/ui';
 
 interface ICreateColumnsParams {
+  canDelete: boolean;
   onDelete: (id: string) => void;
 }
 
+const ACTIONS_COLUMN_KEY = 'actions';
+
 export const createTimeEntryColumns = ({
+  canDelete,
   onDelete
-}: ICreateColumnsParams): ColumnsType<ITimeEntry> => [
+}: ICreateColumnsParams): ColumnsType<ITimeEntry> =>
+  buildTimeEntryColumns(onDelete).filter((column) => canDelete || column.key !== ACTIONS_COLUMN_KEY);
+
+const buildTimeEntryColumns = (onDelete: (id: string) => void): ColumnsType<ITimeEntry> => [
   {
     title: 'Сотрудник',
     dataIndex: 'employeeName',
@@ -63,7 +70,7 @@ export const createTimeEntryColumns = ({
   },
   {
     title: 'Действия',
-    key: 'actions',
+    key: ACTIONS_COLUMN_KEY,
     align: 'right',
     render: (_: unknown, record: ITimeEntry) => (
       <Popconfirm

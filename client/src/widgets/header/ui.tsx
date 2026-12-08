@@ -1,13 +1,40 @@
-import { BarChartOutlined, ClockCircleOutlined, TeamOutlined } from '@ant-design/icons';
-import { Button } from 'antd';
-import React from 'react';
-import { AppRoutes } from '@/shared/config';
-import { IHeaderProps } from './model';
+import { ClockCircleOutlined, LogoutOutlined, UserOutlined } from '@ant-design/icons';
+import { useQueryClient } from '@tanstack/react-query';
+import { App, Button } from 'antd';
+import React, { useCallback, useMemo } from 'react';
+import { isAdminUser, useCurrentUser } from '@/entities/user';
+import { replaceSessionCache, useMutationQuery } from '@/shared/api';
+import { ApiRoutes, AppRoutes } from '@/shared/config';
+import { Tooltip } from '@/shared/ui';
+import { getVisibleNavItems } from './lib';
+import { IHeaderProps, RoleLabels } from './model';
 
 export const HeaderWidget: React.FC<IHeaderProps> = ({ currentPath, onNavigate }) => {
+  const { message } = App.useApp();
+  const queryClient = useQueryClient();
+  const currentUser = useCurrentUser();
+  const isAdmin = isAdminUser(currentUser);
+
+  const navItems = useMemo(() => getVisibleNavItems(isAdmin), [isAdmin]);
+
+  const { mutate: logout, isPending: isLoggingOut } = useMutationQuery<unknown, void>({
+    url: ApiRoutes.AUTH_LOGOUT,
+    method: 'POST',
+    onSuccess: () => {
+      replaceSessionCache(queryClient, null);
+    },
+    onError: (err) => {
+      message.error(err.message || 'Не удалось выйти из системы');
+    }
+  });
+
+  const handleLogout = useCallback(() => {
+    logout();
+  }, [logout]);
+
   return (
     <header className="app-header__container bg-white! border-b! border-slate-200! sticky! top-0! z-50! shadow-xs!">
-      <div className="app-header__content max-w-7xl! mx-auto! px-4! sm:px-6! h-16! flex! items-center! justify-between!">
+      <div className="app-header__content max-w-7xl! mx-auto! px-4! sm:px-6! h-16! flex! items-center! justify-between! gap-4!">
         <div
           className="app-header__logo flex! items-center! gap-3! cursor-pointer!"
           onClick={() => onNavigate(AppRoutes.TRACKER)}
@@ -15,58 +42,51 @@ export const HeaderWidget: React.FC<IHeaderProps> = ({ currentPath, onNavigate }
           <div className="app-header__logo-icon w-10! h-10! rounded-xl! bg-gradient-to-tr! from-sky-600! to-indigo-600! text-white! flex! items-center! justify-center! text-lg! font-black! shadow-sm!">
             <ClockCircleOutlined />
           </div>
-          <div className="app-header__brand flex! flex-col!">
-            <div className="flex! items-center! gap-2!">
-              <span className="app-header__title font-black! text-slate-900! text-lg! tracking-tight!">
-                Time<span className="text-sky-600!">Tracker</span>
-              </span>
-              <span className="app-header__badge text-xs! font-semibold! text-sky-700! bg-sky-50! px-2! py-0.5! rounded-md! border! border-sky-200!">
-                TimeTracker
-              </span>
-            </div>
-          </div>
+          <span className="app-header__title hidden! sm:inline! font-black! text-slate-900! text-lg! tracking-tight!">
+            Time<span className="text-sky-600!">Tracker</span>
+          </span>
         </div>
 
         <nav className="app-header__nav flex! items-center! gap-2!">
-          <Button
-            type={currentPath === AppRoutes.TRACKER ? 'primary' : 'text'}
-            icon={<ClockCircleOutlined />}
-            onClick={() => onNavigate(AppRoutes.TRACKER)}
-            className={
-              currentPath === AppRoutes.TRACKER
-                ? 'bg-sky-600! font-semibold!'
-                : 'text-slate-600! font-medium! hover:bg-slate-100!'
-            }
-          >
-            Трекинг
-          </Button>
-
-          <Button
-            type={currentPath === AppRoutes.EMPLOYEES ? 'primary' : 'text'}
-            icon={<TeamOutlined />}
-            onClick={() => onNavigate(AppRoutes.EMPLOYEES)}
-            className={
-              currentPath === AppRoutes.EMPLOYEES
-                ? 'bg-sky-600! font-semibold!'
-                : 'text-slate-600! font-medium! hover:bg-slate-100!'
-            }
-          >
-            Сотрудники
-          </Button>
-
-          <Button
-            type={currentPath === AppRoutes.REPORTS ? 'primary' : 'text'}
-            icon={<BarChartOutlined />}
-            onClick={() => onNavigate(AppRoutes.REPORTS)}
-            className={
-              currentPath === AppRoutes.REPORTS
-                ? 'bg-sky-600! font-semibold!'
-                : 'text-slate-600! font-medium! hover:bg-slate-100!'
-            }
-          >
-            Отчёты
-          </Button>
+          {navItems.map((item) => (
+            <Button
+              key={item.route}
+              type={currentPath === item.route ? 'primary' : 'text'}
+              icon={item.icon}
+              onClick={() => onNavigate(item.route)}
+              className={
+                currentPath === item.route
+                  ? 'bg-sky-600! font-semibold!'
+                  : 'text-slate-600! font-medium! hover:bg-slate-100!'
+              }
+            >
+              <span className="app-header__nav-label hidden! md:inline!">{item.label}</span>
+            </Button>
+          ))}
         </nav>
+
+        <div className="app-header__user flex! items-center! gap-3!">
+          <div className="app-header__user-avatar w-9! h-9! rounded-full! bg-slate-100! text-slate-600! flex! items-center! justify-center!">
+            <UserOutlined />
+          </div>
+          <div className="app-header__user-meta hidden! sm:flex! flex-col! leading-tight!">
+            <span className="app-header__user-name text-sm! font-semibold! text-slate-800!">
+              {currentUser?.employeeName ?? currentUser?.login}
+            </span>
+            <span className="app-header__user-role text-xs! text-slate-500!">
+              {currentUser ? RoleLabels[currentUser.role] : ''}
+            </span>
+          </div>
+          <Tooltip title="Выйти">
+            <Button
+              type="text"
+              icon={<LogoutOutlined />}
+              loading={isLoggingOut}
+              onClick={handleLogout}
+              className="app-header__logout text-slate-500! hover:text-red-600! hover:bg-red-50!"
+            />
+          </Tooltip>
+        </div>
       </div>
     </header>
   );

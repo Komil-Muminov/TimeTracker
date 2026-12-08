@@ -130,6 +130,12 @@
 - **Офлайн-кэш sqlx:** После изменения любого запроса выполнить
   `cargo sqlx prepare` в `server/` и закоммитить `.sqlx/`. Сборка идёт с
   `SQLX_OFFLINE=true` (`server/.cargo/config.toml`) и не требует живой БД.
+- **Авторизация и RBAC:** Все роуты, кроме `/api/auth/login` и `/api/auth/logout`,
+  закрыты `auth_middleware` (JWT из `httpOnly` cookie + проверка пользователя в БД).
+  Роуты только для админа — через `.route_layer(from_fn(require_admin))`.
+  Доступ к чужим данным проверяется в `service.rs` через `CurrentUser`
+  (`scoped_employee`, `ensure_can_act_for`). Пароли — только `argon2`, хэширование
+  в `spawn_blocking`. Токены в `localStorage` и ответах API запрещены.
 - **Декомпозиция:** При превышении 200 строк разделять `db.rs`/`service.rs` на
   подмодули (например, `db/read.rs`, `db/write.rs`) и собирать в `mod.rs`.
 

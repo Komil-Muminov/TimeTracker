@@ -17,6 +17,12 @@ pub enum AppError {
     NotFound(String),
     #[error("{0}")]
     Conflict(String),
+    #[error("{0}")]
+    Unauthorized(String),
+    #[error("{0}")]
+    Forbidden(String),
+    #[error("{0}")]
+    Internal(String),
     #[error(transparent)]
     Database(#[from] sqlx::Error),
 }
@@ -41,6 +47,18 @@ impl AppError {
         Self::Conflict(message.into())
     }
 
+    pub fn unauthorized(message: impl Into<String>) -> Self {
+        Self::Unauthorized(message.into())
+    }
+
+    pub fn forbidden(message: impl Into<String>) -> Self {
+        Self::Forbidden(message.into())
+    }
+
+    pub fn internal(details: impl Into<String>) -> Self {
+        Self::Internal(details.into())
+    }
+
     pub fn is_unique_violation(&self) -> bool {
         match self {
             Self::Database(err) => err
@@ -55,6 +73,12 @@ impl AppError {
             Self::Validation(message) => (StatusCode::BAD_REQUEST, message),
             Self::NotFound(message) => (StatusCode::NOT_FOUND, message),
             Self::Conflict(message) => (StatusCode::CONFLICT, message),
+            Self::Unauthorized(message) => (StatusCode::UNAUTHORIZED, message),
+            Self::Forbidden(message) => (StatusCode::FORBIDDEN, message),
+            Self::Internal(details) => {
+                tracing::error!(error = %details, "внутренняя ошибка");
+                (StatusCode::INTERNAL_SERVER_ERROR, INTERNAL_ERROR_MESSAGE.to_owned())
+            }
             Self::Database(err) => {
                 tracing::error!(error = %err, "ошибка базы данных");
                 (StatusCode::INTERNAL_SERVER_ERROR, INTERNAL_ERROR_MESSAGE.to_owned())

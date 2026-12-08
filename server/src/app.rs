@@ -1,13 +1,13 @@
 use axum::Router;
-use axum::http::header::CONTENT_TYPE;
+use axum::http::header::{CONTENT_TYPE, InvalidHeaderValue};
 use axum::http::{HeaderValue, Method};
-use axum::http::header::InvalidHeaderValue;
+use axum::middleware::from_fn_with_state;
 use tower_http::cors::CorsLayer;
 use tower_http::trace::TraceLayer;
 
 use crate::config::AppConfig;
 use crate::error::AppError;
-use crate::modules::{employees, reports, time_entries};
+use crate::modules::{auth, employees, reports, time_entries};
 use crate::state::AppState;
 
 const ROUTE_NOT_FOUND_MESSAGE: &str = "Маршрут не найден";
@@ -16,12 +16,19 @@ pub fn build_router(state: AppState, config: &AppConfig) -> Result<Router, Inval
     let cors = CorsLayer::new()
         .allow_origin(config.cors_origin.parse::<HeaderValue>()?)
         .allow_methods([Method::GET, Method::POST, Method::PATCH, Method::DELETE])
-        .allow_headers([CONTENT_TYPE]);
+        .allow_headers([CONTENT_TYPE])
+        .allow_credentials(true);
 
-    let api = Router::new()
+    let protected = Router::new()
+        .nest("/auth", auth::protected_router())
         .nest("/employees", employees::router())
         .nest("/time-entries", time_entries::router())
-        .nest("/reports", reports::router());
+        .nest("/reports", reports::router())
+        .route_layer(from_fn_with_state(state.clone(), auth::auth_middleware));
+
+    let api = Router::new()
+        .nest("/auth", auth::public_router())
+        .merge(protected);
 
     Ok(Router::new()
         .nest("/api", api)

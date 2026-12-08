@@ -1,4 +1,5 @@
 export const CacheKeys = {
+  SESSION: 'cache_session',
   EMPLOYEES: 'cache_employees',
   TIME_ENTRIES: 'cache_time_entries',
   ACTIVE_TIMERS: 'cache_active_timers',

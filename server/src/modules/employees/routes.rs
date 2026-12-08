@@ -1,5 +1,6 @@
 use axum::extract::State;
 use axum::http::StatusCode;
+use axum::middleware::from_fn;
 use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use uuid::Uuid;
@@ -7,19 +8,24 @@ use uuid::Uuid;
 use super::service;
 use super::types::{CreateEmployeeDto, Employee};
 use crate::error::AppResult;
+use crate::modules::auth::{CurrentUser, require_admin};
 use crate::shared::extract::{AppJson, AppPath};
 use crate::shared::types::SuccessResponse;
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/search", get(search_employees))
         .route("/create", post(create_employee))
         .route("/delete/{id}", delete(delete_employee))
+        .route_layer(from_fn(require_admin))
+        .route("/search", get(search_employees))
 }
 
-async fn search_employees(State(state): State<AppState>) -> AppResult<Json<Vec<Employee>>> {
-    Ok(Json(service::search(&state.db).await?))
+async fn search_employees(
+    State(state): State<AppState>,
+    user: CurrentUser,
+) -> AppResult<Json<Vec<Employee>>> {
+    Ok(Json(service::search(&state.db, &user).await?))
 }
 
 async fn create_employee(

@@ -7,11 +7,14 @@ mod state;
 
 use std::error::Error;
 use std::process::ExitCode;
+use std::sync::Arc;
 
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
 use crate::config::AppConfig;
+use crate::modules::auth;
+use crate::shared::auth::AuthSettings;
 use crate::shared::{db, seed};
 use crate::state::AppState;
 
@@ -36,11 +39,16 @@ async fn run() -> Result<(), Box<dyn Error>> {
     let pool = db::connect(&config).await?;
     db::migrate(&pool).await?;
 
+    auth::ensure_admin(&pool, config.admin_bootstrap.as_ref()).await?;
     if config.seed_demo_data {
-        seed::seed_if_empty(&pool).await?;
+        seed::seed_if_empty(&pool, config.demo_user_password.as_deref()).await?;
     }
 
-    let router = app::build_router(AppState { db: pool }, &config)?;
+    let state = AppState {
+        db: pool,
+        auth: Arc::new(AuthSettings::from_config(&config)?),
+    };
+    let router = app::build_router(state, &config)?;
     let listener = TcpListener::bind(config.socket_addr()).await?;
     tracing::info!("сервер запущен на http://{}", config.socket_addr());
 

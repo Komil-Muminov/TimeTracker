@@ -1,6 +1,6 @@
 {
   "db_name": "PostgreSQL",
-  "query": "\n        INSERT INTO employees (name, position, department)\n        VALUES ($1, $2, $3)\n        RETURNING id, name, position, department, created_at\n        ",
+  "query": "\n        SELECT e.id, e.name, e.position, e.department, u.login AS \"login?\", e.created_at\n        FROM employees e\n        LEFT JOIN users u ON u.employee_id = e.id\n        ORDER BY e.created_at DESC\n        ",
   "describe": {
     "columns": [
       {
@@ -49,6 +49,17 @@
       },
       {
         "ordinal": 4,
+        "name": "login?",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "users",
+            "name": "login"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
         "name": "created_at",
         "type_info": "Timestamptz",
         "origin": {
@@ -60,13 +71,10 @@
       }
     ],
     "parameters": {
-      "Left": [
-        "Text",
-        "Text",
-        "Text"
-      ]
+      "Left": []
     },
     "nullable": [
+      false,
       false,
       false,
       false,
@@ -74,5 +82,5 @@
       false
     ]
   },
-  "hash": "2b6b7da206113f07e1882bddf521b122fd85a7562cd3f454b923a577079c456e"
+  "hash": "71855b9316ad076779dfecd3a91ad8ea3b4b7bc9ce692a5d80d7e8f8574fa8ca"
 }

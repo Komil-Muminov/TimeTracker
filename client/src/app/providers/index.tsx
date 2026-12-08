@@ -1,24 +1,15 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { App as AntdApp, ConfigProvider } from 'antd';
 import ruRU from 'antd/locale/ru_RU';
 import React, { useState } from 'react';
+import { createQueryClient } from './query-client';
 
 interface IProps {
   children: React.ReactNode;
 }
 
 export const AppProviders: React.FC<IProps> = ({ children }) => {
-  const [queryClient] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            refetchOnWindowFocus: false,
-            retry: 1
-          }
-        }
-      })
-  );
+  const [queryClient] = useState(createQueryClient);
 
   return (
     <ConfigProvider

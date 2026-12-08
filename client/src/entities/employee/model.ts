@@ -3,6 +3,7 @@ export interface IEmployee {
   name: string;
   position: string;
   department: string;
+  login: string | null;
   createdAt: string;
 }
 
@@ -10,4 +11,6 @@ export interface ICreateEmployeeDto {
   name: string;
   position: string;
   department: string;
+  login: string;
+  password: string;
 }

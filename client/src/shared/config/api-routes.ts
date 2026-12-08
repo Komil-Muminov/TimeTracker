@@ -1,4 +1,8 @@
 export const ApiRoutes = {
+  AUTH_LOGIN: '/api/auth/login',
+  AUTH_LOGOUT: '/api/auth/logout',
+  AUTH_ME: '/api/auth/me',
+
   EMPLOYEES_SEARCH: '/api/employees/search',
   EMPLOYEES_CREATE: '/api/employees/create',
   EMPLOYEES_DELETE: (id: string) => `/api/employees/delete/${id}`,

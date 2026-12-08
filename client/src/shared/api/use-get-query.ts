@@ -1,5 +1,6 @@
 import { useQuery, UseQueryOptions } from '@tanstack/react-query';
 import { TCacheKeys } from '../config/cache-keys';
+import { toApiError } from './api-error';
 
 interface IUseGetQueryOptions<TData> {
   key: TCacheKeys | [TCacheKeys, ...unknown[]];
@@ -36,20 +37,14 @@ export const useGetQuery = <TData>({
       const requestUrl = queryString ? `${url}?${queryString}` : url;
 
       const response = await fetch(requestUrl, {
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json'
         }
       });
 
       if (!response.ok) {
-        let errorMessage = 'Ошибка сетевого запроса';
-        try {
-          const errorData = await response.json();
-          errorMessage = errorData.error || errorData.message || errorMessage;
-        } catch {
-          errorMessage = response.statusText;
-        }
-        throw new Error(errorMessage);
+        throw await toApiError(response, 'Ошибка сетевого запроса');
       }
 
       return response.json();

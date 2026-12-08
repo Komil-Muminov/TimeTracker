@@ -4,6 +4,7 @@ use uuid::Uuid;
 use super::db;
 use super::types::{ManualEntryDto, StartTimerDto, TimeEntry, TimeEntryStatus};
 use crate::error::{AppError, AppResult};
+use crate::modules::auth::CurrentUser;
 use crate::modules::employees;
 use crate::shared::filter::PeriodFilterQuery;
 
@@ -13,8 +14,9 @@ const ENTRY_NOT_FOUND_FOR_DELETE_MESSAGE: &str = "Запись не найден
 const ALREADY_STOPPED_MESSAGE: &str = "Этот таймер уже был остановлен ранее";
 const ALREADY_RUNNING_MESSAGE: &str = "У сотрудника уже запущен таймер. Завершите текущий таймер перед запуском нового.";
 
-pub async fn start(pool: &PgPool, dto: StartTimerDto) -> AppResult<TimeEntry> {
+pub async fn start(pool: &PgPool, user: &CurrentUser, dto: StartTimerDto) -> AppResult<TimeEntry> {
     let timer = dto.validate()?;
+    user.ensure_can_act_for(timer.employee_id)?;
     let employee = employees::find_by_id(pool, timer.employee_id)
         .await?
         .ok_or_else(|| AppError::validation(EMPLOYEE_NOT_FOUND_MESSAGE))?;
@@ -35,10 +37,11 @@ pub async fn start(pool: &PgPool, dto: StartTimerDto) -> AppResult<TimeEntry> {
     })
 }
 
-pub async fn stop(pool: &PgPool, id: Uuid) -> AppResult<TimeEntry> {
+pub async fn stop(pool: &PgPool, user: &CurrentUser, id: Uuid) -> AppResult<TimeEntry> {
     let entry = db::find_by_id(pool, id)
         .await?
         .ok_or_else(|| AppError::not_found(ENTRY_NOT_FOUND_MESSAGE))?;
+    user.ensure_can_act_for(entry.employee_id)?;
 
     if entry.status != TimeEntryStatus::Running {
         return Err(AppError::conflict(ALREADY_STOPPED_MESSAGE));
@@ -49,8 +52,9 @@ pub async fn stop(pool: &PgPool, id: Uuid) -> AppResult<TimeEntry> {
         .ok_or_else(|| AppError::conflict(ALREADY_STOPPED_MESSAGE))
 }
 
-pub async fn create_manual(pool: &PgPool, dto: ManualEntryDto) -> AppResult<TimeEntry> {
+pub async fn create_manual(pool: &PgPool, user: &CurrentUser, dto: ManualEntryDto) -> AppResult<TimeEntry> {
     let entry = dto.validate()?;
+    user.ensure_can_act_for(entry.employee_id)?;
     employees::find_by_id(pool, entry.employee_id)
         .await?
         .ok_or_else(|| AppError::validation(EMPLOYEE_NOT_FOUND_MESSAGE))?;
@@ -58,12 +62,16 @@ pub async fn create_manual(pool: &PgPool, dto: ManualEntryDto) -> AppResult<Time
     Ok(db::insert_completed(pool, &entry).await?)
 }
 
-pub async fn active(pool: &PgPool) -> AppResult<Vec<TimeEntry>> {
-    Ok(db::find_all_running(pool).await?)
+pub async fn active(pool: &PgPool, user: &CurrentUser) -> AppResult<Vec<TimeEntry>> {
+    match user.scoped_employee(None)? {
+        None => Ok(db::find_all_running(pool).await?),
+        Some(own_id) => Ok(db::find_running_by_employee(pool, own_id).await?.into_iter().collect()),
+    }
 }
 
-pub async fn search(pool: &PgPool, query: PeriodFilterQuery) -> AppResult<Vec<TimeEntry>> {
-    let filter = query.validate()?;
+pub async fn search(pool: &PgPool, user: &CurrentUser, query: PeriodFilterQuery) -> AppResult<Vec<TimeEntry>> {
+    let mut filter = query.validate()?;
+    filter.employee_id = user.scoped_employee(filter.employee_id)?;
     Ok(db::search(pool, &filter).await?)
 }
 

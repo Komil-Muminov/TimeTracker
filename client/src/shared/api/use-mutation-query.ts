@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { TCacheKeys } from '../config/cache-keys';
+import { toApiError } from './api-error';
 
 type THttpMethod = 'POST' | 'PATCH' | 'PUT' | 'DELETE';
 
@@ -29,6 +30,7 @@ export const useMutationQuery = <TData = unknown, TVariables = unknown>({
 
       const response = await fetch(targetUrl, {
         method,
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json'
         },
@@ -36,14 +38,7 @@ export const useMutationQuery = <TData = unknown, TVariables = unknown>({
       });
 
       if (!response.ok) {
-        let errorMessage = 'Ошибка при выполнении операции';
-        try {
-          const errorData = await response.json();
-          errorMessage = errorData.error || errorData.message || errorMessage;
-        } catch {
-          errorMessage = response.statusText;
-        }
-        throw new Error(errorMessage);
+        throw await toApiError(response, 'Ошибка при выполнении операции');
       }
 
       return response.json();
