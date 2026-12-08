@@ -1,5 +1,6 @@
 import { IUpdateEmployeeDto } from '@/entities/employee';
 import { CacheKeys } from '@/shared/config';
+import { ISortState, SortOrders } from '@/shared/lib';
 
 export interface IEmployeeManagementProps {
   className?: string;
@@ -40,3 +41,30 @@ export const CREATE_CACHE_KEYS = [
 ];
 
 export const UPDATE_CACHE_KEYS = [...CREATE_CACHE_KEYS, CacheKeys.TIME_ENTRIES, CacheKeys.ACTIVE_TIMERS];
+
+export interface IEmployeeKeys {
+  name?: string;
+  department?: string;
+  position?: string;
+  login?: string;
+}
+
+export type TEmployeeKey = keyof IEmployeeKeys;
+
+export const EmployeeKeyFields: { key: TEmployeeKey; placeholder: string }[] = [
+  { key: 'name', placeholder: 'ФИО' },
+  { key: 'department', placeholder: 'Отдел' },
+  { key: 'position', placeholder: 'Должность' },
+  { key: 'login', placeholder: 'Логин' }
+];
+
+export const EmployeeSortOptions: { label: string; value: string; sort: ISortState }[] = [
+  { label: 'Сначала новые', value: 'createdAt-desc', sort: { sortBy: 'createdAt', sortOrder: SortOrders.DESC } },
+  { label: 'Сначала старые', value: 'createdAt-asc', sort: { sortBy: 'createdAt', sortOrder: SortOrders.ASC } },
+  { label: 'ФИО: А → Я', value: 'name-asc', sort: { sortBy: 'name', sortOrder: SortOrders.ASC } },
+  { label: 'ФИО: Я → А', value: 'name-desc', sort: { sortBy: 'name', sortOrder: SortOrders.DESC } },
+  { label: 'Отдел: А → Я', value: 'department-asc', sort: { sortBy: 'department', sortOrder: SortOrders.ASC } },
+  { label: 'Должность: А → Я', value: 'position-asc', sort: { sortBy: 'position', sortOrder: SortOrders.ASC } }
+];
+
+export const DEFAULT_EMPLOYEE_SORT = 'createdAt-desc';

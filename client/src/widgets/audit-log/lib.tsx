@@ -8,13 +8,14 @@ import {
   IAuditRecord,
   getActorLabel
 } from '@/entities/audit';
-import { formatDateTime } from '@/shared/lib';
+import { formatDateTime, ISortState, sortableColumn } from '@/shared/lib';
 
-export const auditColumns: ColumnsType<IAuditRecord> = [
+export const createAuditColumns = (sorting: ISortState): ColumnsType<IAuditRecord> => [
   {
     title: 'Когда',
     dataIndex: 'createdAt',
     key: 'createdAt',
+    ...sortableColumn(sorting, 'createdAt'),
     width: 170,
     render: (value: string) => <span className="text-slate-500! text-xs! font-mono!">{formatDateTime(value)}</span>
   },

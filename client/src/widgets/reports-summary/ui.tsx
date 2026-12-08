@@ -5,7 +5,14 @@ import { IPeriodFilterValue, PeriodFilter } from '@/features/period-filter';
 import { ChartKinds, LazyReportChart, TOP_EMPLOYEES_LIMIT } from '@/features/report-charts';
 import { IPage, useGetQuery } from '@/shared/api';
 import { ApiRoutes, CacheKeys } from '@/shared/config';
-import { clampPage, INITIAL_PAGINATION, IPaginationState, toTablePagination } from '@/shared/lib';
+import {
+  clampPage,
+  createTableSortHandler,
+  INITIAL_PAGINATION,
+  IPaginationState,
+  ISortState,
+  toTablePagination
+} from '@/shared/lib';
 import { If } from '@/shared/ui';
 import { createReportColumns } from './lib';
 import { EMPTY_TOTALS, IReportsWidgetProps, ReportViews, TReportFilterState, TReportView } from './model';
@@ -16,15 +23,16 @@ export const ReportsWidget: React.FC<IReportsWidgetProps> = ({ className = '' })
   const [filter, setFilter] = useState<TReportFilterState>({});
   const [view, setView] = useState<TReportView>(ReportViews.SUMMARY);
   const [pagination, setPagination] = useState<IPaginationState>(INITIAL_PAGINATION);
+  const [sorting, setSorting] = useState<ISortState>({});
 
   const isDailyView = view === ReportViews.DAILY;
   const hasPeriod = Boolean(filter.startDate && filter.endDate);
 
   const params = useMemo(
-    () => ({ startDate: filter.startDate, endDate: filter.endDate, employeeId: filter.employeeId, q: filter.q }),
+    () => ({ startDate: filter.startDate, endDate: filter.endDate, employeeId: filter.employeeId, department: filter.department }),
     [filter]
   );
-  const pageParams = useMemo(() => ({ ...params, ...pagination }), [params, pagination]);
+  const pageParams = useMemo(() => ({ ...params, ...sorting, ...pagination }), [params, sorting, pagination]);
 
   const { data: employees = [] } = useGetQuery<IEmployeeOption[]>({
     key: CacheKeys.EMPLOYEE_OPTIONS,
@@ -70,21 +78,21 @@ export const ReportsWidget: React.FC<IReportsWidgetProps> = ({ className = '' })
     setPagination((current) => clampPage(current, isDailyView ? dailyPage?.total : summary?.total));
   }, [isDailyView, dailyPage?.total, summary?.total]);
 
-  const columns = useMemo(() => createReportColumns(totals.maxDurationSeconds), [totals.maxDurationSeconds]);
+  const columns = useMemo(() => createReportColumns(totals.maxDurationSeconds, sorting), [totals.maxDurationSeconds, sorting]);
 
   const resetPage = useCallback(() => setPagination((current) => ({ ...current, page: 1 })), []);
 
   const handleFilterChange = useCallback(
     (value: IPeriodFilterValue) => {
-      setFilter((current) => ({ ...value, q: current.q }));
+      setFilter((current) => ({ ...value, department: current.department }));
       resetPage();
     },
     [resetPage]
   );
 
   const handleSearch = useCallback(
-    (q: string) => {
-      setFilter((current) => ({ ...current, q }));
+    (department: string) => {
+      setFilter((current) => ({ ...current, department }));
       resetPage();
     },
     [resetPage]
@@ -98,8 +106,18 @@ export const ReportsWidget: React.FC<IReportsWidgetProps> = ({ className = '' })
   const handleViewChange = useCallback(
     (value: TReportView) => {
       setView(value);
+      setSorting({});
       resetPage();
     },
+    [resetPage]
+  );
+
+  const handleTableChange = useMemo(
+    () =>
+      createTableSortHandler<object>((next) => {
+        setSorting(next);
+        resetPage();
+      }),
     [resetPage]
   );
 
@@ -134,7 +152,8 @@ export const ReportsWidget: React.FC<IReportsWidgetProps> = ({ className = '' })
       <RenderReportsBody
         isDailyView={isDailyView}
         hasPeriod={hasPeriod}
-        search={filter.q ?? ''}
+        department={filter.department ?? ''}
+        sorting={sorting}
         reports={reports}
         columns={columns}
         isReportLoading={isLoading || isFetching}
@@ -145,6 +164,7 @@ export const ReportsWidget: React.FC<IReportsWidgetProps> = ({ className = '' })
         isDailyEmpty={isDailyEmpty}
         dailyPagination={tablePagination}
         onSearch={handleSearch}
+        onTableChange={handleTableChange}
       />
     </div>
   );

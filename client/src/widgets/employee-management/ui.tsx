@@ -6,17 +6,16 @@ import { EmployeeFormModal, IEmployeeFormValues } from '@/features/employee-form
 import { LazyAuditHistoryDrawer } from '@/features/audit-history-drawer';
 import { IPage, useGetQuery, useMutationQuery } from '@/shared/api';
 import { ApiRoutes, CacheKeys } from '@/shared/config';
-import { clampPage, INITIAL_PAGINATION, IPaginationState, MAX_PAGE_SIZE } from '@/shared/lib';
+import { clampPage, MAX_PAGE_SIZE } from '@/shared/lib';
 import { toCreateEmployeeDto, toUpdateEmployeeDto } from './lib';
 import {
   CREATE_CACHE_KEYS,
-  EmployeeVisibility,
   IEmployeeManagementProps,
   STATUS_CACHE_KEYS,
-  TEmployeeVisibility,
   TUpdateEmployeeVariables,
   UPDATE_CACHE_KEYS
 } from './model';
+import { useEmployeeFilters } from './useEmployeeFilters';
 import { RenderEmployeesBody } from './ui/renderBody';
 import { RenderEmployeesHeader } from './ui/renderJSX';
 
@@ -25,19 +24,23 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingEmployee, setEditingEmployee] = useState<IEmployee | null>(null);
   const [historyTarget, setHistoryTarget] = useState<IAuditTarget | null>(null);
-  const [visibility, setVisibility] = useState<TEmployeeVisibility>(EmployeeVisibility.ACTIVE);
-  const [search, setSearch] = useState('');
-  const [pagination, setPagination] = useState<IPaginationState>(INITIAL_PAGINATION);
+  const {
+    visibility,
+    keys,
+    sortValue,
+    pagination,
+    params,
+    setPagination,
+    handleVisibilityChange,
+    handleKeyChange,
+    handleSortChange,
+    handlePageChange
+  } = useEmployeeFilters();
 
   const { data: employeesPage, isLoading, isFetching } = useGetQuery<IPage<IEmployee>>({
     key: CacheKeys.EMPLOYEES,
     url: ApiRoutes.EMPLOYEES_SEARCH,
-    params: {
-      includeInactive: visibility === EmployeeVisibility.ALL,
-      q: search,
-      page: pagination.page,
-      pageSize: pagination.pageSize
-    },
+    params,
     options: { placeholderData: (previous) => previous }
   });
 
@@ -119,22 +122,6 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
 
   const handleActivate = useCallback((id: string) => activateEmployee(id), [activateEmployee]);
 
-  const handleVisibilityChange = useCallback((value: TEmployeeVisibility) => {
-    setVisibility(value);
-    setPagination((current) => ({ ...current, page: 1 }));
-  }, []);
-
-  const handleSearch = useCallback((value: string) => {
-    setSearch(value);
-    setPagination((current) => ({ ...current, page: 1 }));
-  }, []);
-
-  const handlePageChange = useCallback(
-    (page: number, pageSize: number) =>
-      setPagination((current) => ({ page: pageSize === current.pageSize ? page : 1, pageSize })),
-    []
-  );
-
   const handleSubmit = useCallback(
     (values: IEmployeeFormValues) => {
       if (editingEmployee) {
@@ -160,9 +147,11 @@ export const EmployeeManagementWidget: React.FC<IEmployeeManagementProps> = ({ c
         employees={employees}
         total={total}
         isLoading={isLoading || isFetching}
-        search={search}
+        keys={keys}
+        sortValue={sortValue}
         pagination={pagination}
-        onSearch={handleSearch}
+        onKeyChange={handleKeyChange}
+        onSortChange={handleSortChange}
         onPageChange={handlePageChange}
         onAdd={handleOpenCreate}
         onEdit={handleOpenEdit}

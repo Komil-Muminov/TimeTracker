@@ -1,18 +1,21 @@
 import { UserAddOutlined } from '@ant-design/icons';
-import { Button, Pagination, Spin } from 'antd';
+import { Button, Pagination, Select, Spin } from 'antd';
 import React from 'react';
 import { IEmployee } from '@/entities/employee';
 import { IPaginationState, PAGE_SIZE_OPTIONS } from '@/shared/lib';
 import { EmptyState, If, SearchInput } from '@/shared/ui';
+import { EmployeeKeyFields, EmployeeSortOptions, IEmployeeKeys, TEmployeeKey } from '../model';
 import { RenderEmployeesGrid } from './renderJSX';
 
 interface IProps {
   employees: IEmployee[];
   total: number;
   isLoading: boolean;
-  search: string;
+  keys: IEmployeeKeys;
+  sortValue: string;
   pagination: IPaginationState;
-  onSearch: (value: string) => void;
+  onKeyChange: (key: TEmployeeKey, value: string) => void;
+  onSortChange: (value: string) => void;
   onPageChange: (page: number, pageSize: number) => void;
   onAdd: () => void;
   onEdit: (employee: IEmployee) => void;
@@ -25,24 +28,36 @@ export const RenderEmployeesBody: React.FC<IProps> = ({
   employees,
   total,
   isLoading,
-  search,
+  keys,
+  sortValue,
   pagination,
-  onSearch,
+  onKeyChange,
+  onSortChange,
   onPageChange,
   onAdd,
   ...gridHandlers
 }) => {
   const isEmpty = !isLoading && employees.length === 0;
-  const isSearching = search.length > 0;
+  const isSearching = Object.values(keys).some((value) => Boolean(value));
 
   return (
     <div className="employee-management__body flex! flex-col! gap-4!">
-      <SearchInput
-        value={search}
-        placeholder="Поиск по ФИО, должности, отделу или логину"
-        onChange={onSearch}
-        className="max-w-md!"
-      />
+      <div className="employee-management__keys grid! grid-cols-1! sm:grid-cols-2! xl:grid-cols-5! gap-3!">
+        {EmployeeKeyFields.map((field) => (
+          <SearchInput
+            key={field.key}
+            value={keys[field.key] ?? ''}
+            placeholder={field.placeholder}
+            onChange={(value) => onKeyChange(field.key, value)}
+          />
+        ))}
+        <Select
+          value={sortValue}
+          options={EmployeeSortOptions}
+          onChange={onSortChange}
+          className="employee-management__sort w-full!"
+        />
+      </div>
 
       <If condition={isLoading}>
         <div className="employee-management__loader flex! justify-center! py-16!">
@@ -51,7 +66,7 @@ export const RenderEmployeesBody: React.FC<IProps> = ({
       </If>
 
       <If condition={isEmpty && isSearching}>
-        <EmptyState title="Никого не нашли" description="Попробуйте изменить запрос или показать всех сотрудников" />
+        <EmptyState title="Никого не нашли" description="Попробуйте изменить фильтры или показать всех сотрудников" />
       </If>
 
       <If condition={isEmpty && !isSearching}>

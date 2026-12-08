@@ -5,7 +5,7 @@ export interface IReportsWidgetProps {
   className?: string;
 }
 
-export type TReportFilterState = IPeriodFilterValue & { q?: string };
+export type TReportFilterState = IPeriodFilterValue & { department?: string };
 
 export const EMPTY_TOTALS: IReportTotals = {
   employeesCount: 0,

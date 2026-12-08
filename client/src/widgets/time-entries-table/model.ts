@@ -1,4 +1,4 @@
-import { IUpdateTimeEntryDto } from '@/entities/time-entry';
+import { IUpdateTimeEntryDto, TimeEntryStatuses, TTimeEntryStatus } from '@/entities/time-entry';
 import { IPeriodFilterValue } from '@/features/period-filter';
 import { CacheKeys } from '@/shared/config';
 
@@ -6,7 +6,12 @@ export interface ITimeEntriesWidgetProps {
   className?: string;
 }
 
-export type TEntriesFilterState = IPeriodFilterValue & { q?: string };
+export type TEntriesFilterState = IPeriodFilterValue & { task?: string; status?: TTimeEntryStatus };
+
+export const EntryStatusOptions = [
+  { label: 'Идёт', value: TimeEntryStatuses.RUNNING },
+  { label: 'Завершена', value: TimeEntryStatuses.COMPLETED }
+];
 
 export type TUpdateEntryVariables = IUpdateTimeEntryDto & { id: string };
 

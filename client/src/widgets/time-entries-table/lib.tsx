@@ -2,13 +2,14 @@ import { DeleteOutlined, EditOutlined, HistoryOutlined } from '@ant-design/icons
 import { Button, Popconfirm, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { ITimeEntry, StatusBadge, TimeEntryStatuses } from '@/entities/time-entry';
-import { formatDateTime, formatDurationHuman } from '@/shared/lib';
+import { formatDateTime, formatDurationHuman, ISortState, sortableColumn } from '@/shared/lib';
 import { If, Tooltip } from '@/shared/ui';
 
 const AUTO_STOP_HINT = 'Таймер был забыт и остановлен автоматически по лимиту длительности';
 
 interface ICreateColumnsParams {
   isAdmin: boolean;
+  sorting: ISortState;
   onEdit: (entry: ITimeEntry) => void;
   onHistory: (entry: ITimeEntry) => void;
   onDelete: (id: string) => void;
@@ -16,6 +17,7 @@ interface ICreateColumnsParams {
 
 export const createTimeEntryColumns = ({
   isAdmin,
+  sorting,
   onEdit,
   onHistory,
   onDelete
@@ -24,6 +26,7 @@ export const createTimeEntryColumns = ({
     title: 'Сотрудник',
     dataIndex: 'employeeName',
     key: 'employeeName',
+    ...sortableColumn(sorting, 'employeeName'),
     render: (name: string) => (
       <span className="font-semibold! text-slate-800!">{name || '—'}</span>
     )
@@ -32,6 +35,7 @@ export const createTimeEntryColumns = ({
     title: 'Описание задачи',
     dataIndex: 'taskDescription',
     key: 'taskDescription',
+    ...sortableColumn(sorting, 'taskDescription'),
     render: (desc: string) => (
       <span className="text-slate-700! font-normal!">{desc}</span>
     )
@@ -40,6 +44,7 @@ export const createTimeEntryColumns = ({
     title: 'Начало',
     dataIndex: 'startTime',
     key: 'startTime',
+    ...sortableColumn(sorting, 'startTime'),
     render: (val: string) => (
       <span className="text-slate-500! text-xs! font-mono!">{formatDateTime(val)}</span>
     )
@@ -56,6 +61,7 @@ export const createTimeEntryColumns = ({
     title: 'Длительность',
     dataIndex: 'durationSeconds',
     key: 'durationSeconds',
+    ...sortableColumn(sorting, 'durationSeconds'),
     render: (seconds: number, record: ITimeEntry) => (
       <span className="font-mono! font-bold! text-slate-700!">
         {record.status === TimeEntryStatuses.RUNNING ? 'идёт отсчет...' : formatDurationHuman(seconds)}

@@ -4,18 +4,26 @@ import { IAuditRecord } from '@/entities/audit';
 import { AuditFilter, IAuditFilterValue } from '@/features/audit-filter';
 import { IPage, useGetQuery } from '@/shared/api';
 import { ApiRoutes, CacheKeys } from '@/shared/config';
-import { clampPage, INITIAL_PAGINATION, IPaginationState, toTablePagination } from '@/shared/lib';
-import { EmptyState, If, SearchInput } from '@/shared/ui';
-import { auditColumns } from './lib';
-import { IAuditLogWidgetProps, TAuditFilterState } from './model';
+import {
+  clampPage,
+  createTableSortHandler,
+  INITIAL_PAGINATION,
+  IPaginationState,
+  ISortState,
+  toTablePagination
+} from '@/shared/lib';
+import { EmptyState, If } from '@/shared/ui';
+import { createAuditColumns } from './lib';
+import { IAuditLogWidgetProps } from './model';
 
 export const AuditLogWidget: React.FC<IAuditLogWidgetProps> = ({ className = '' }) => {
-  const [filter, setFilter] = useState<TAuditFilterState>({});
+  const [filter, setFilter] = useState<IAuditFilterValue>({});
   const [pagination, setPagination] = useState<IPaginationState>(INITIAL_PAGINATION);
+  const [sorting, setSorting] = useState<ISortState>({});
 
   const params = useMemo(
-    () => ({ ...filter, page: pagination.page, pageSize: pagination.pageSize }),
-    [filter, pagination]
+    () => ({ ...filter, ...sorting, page: pagination.page, pageSize: pagination.pageSize }),
+    [filter, sorting, pagination]
   );
 
   const { data, isLoading, isFetching, isError, error } = useGetQuery<IPage<IAuditRecord>>({
@@ -33,14 +41,20 @@ export const AuditLogWidget: React.FC<IAuditLogWidgetProps> = ({ className = '' 
   }, [data?.total]);
 
   const handleFilterChange = useCallback((value: IAuditFilterValue) => {
-    setFilter((current) => ({ ...value, q: current.q }));
+    setFilter(value);
     setPagination((current) => ({ ...current, page: 1 }));
   }, []);
 
-  const handleSearch = useCallback((q: string) => {
-    setFilter((current) => ({ ...current, q }));
-    setPagination((current) => ({ ...current, page: 1 }));
-  }, []);
+  const handleTableChange = useMemo(
+    () =>
+      createTableSortHandler<IAuditRecord>((next) => {
+        setSorting(next);
+        setPagination((current) => ({ ...current, page: 1 }));
+      }),
+    []
+  );
+
+  const columns = useMemo(() => createAuditColumns(sorting), [sorting]);
 
   const isEmpty = !isLoading && !isError && records.length === 0;
 
@@ -55,13 +69,6 @@ export const AuditLogWidget: React.FC<IAuditLogWidgetProps> = ({ className = '' 
 
       <AuditFilter value={filter} onChange={handleFilterChange} />
 
-      <SearchInput
-        value={filter.q ?? ''}
-        placeholder="Поиск по объекту или автору изменения"
-        onChange={handleSearch}
-        className="max-w-md!"
-      />
-
       <div className="audit-log__table-box bg-white! rounded-2xl! border! border-slate-200/80! shadow-xs! overflow-hidden!">
         <If condition={isError}>
           <EmptyState title="Не удалось загрузить журнал" description={error?.message ?? ''} />
@@ -72,10 +79,11 @@ export const AuditLogWidget: React.FC<IAuditLogWidgetProps> = ({ className = '' 
         <If condition={!isError && !isEmpty}>
           <Table
             dataSource={records}
-            columns={auditColumns}
+            columns={columns}
             rowKey="id"
             loading={isLoading || isFetching}
             pagination={toTablePagination(pagination, total, setPagination)}
+            onChange={handleTableChange}
             scroll={{ x: 900 }}
             className="audit-log__table"
           />

@@ -3,7 +3,7 @@ import { Table } from 'antd';
 import { describe, expect, it } from 'vitest';
 import { AuditActions, AuditEntities } from '@/entities/audit';
 import { buildAuditRecord } from '@/test/fixtures';
-import { auditColumns } from './lib';
+import { createAuditColumns } from './lib';
 
 describe('колонки журнала изменений', () => {
   it('показывают объект, действие, автора и изменения', () => {
@@ -18,7 +18,7 @@ describe('колонки журнала изменений', () => {
         changes: { autoStopped: { from: false, to: true } }
       })
     ];
-    render(<Table dataSource={records} columns={auditColumns} rowKey="id" pagination={false} />);
+    render(<Table dataSource={records} columns={createAuditColumns({})} rowKey="id" pagination={false} />);
 
     expect(screen.getByText('Иван Петров')).toBeInTheDocument();
     expect(screen.getByText('Запись времени')).toBeInTheDocument();

@@ -1,14 +1,16 @@
-import { Table, TablePaginationConfig } from 'antd';
+import { Table, TablePaginationConfig, TableProps } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import React from 'react';
 import { IDailyReportRow, IEmployeeReportSummary } from '@/entities/report';
 import { ReportDailyTable } from '@/features/report-daily-table';
+import { ISortState } from '@/shared/lib';
 import { EmptyState, If, SearchInput } from '@/shared/ui';
 
 interface IProps {
   isDailyView: boolean;
   hasPeriod: boolean;
-  search: string;
+  department: string;
+  sorting: ISortState;
   reports: IEmployeeReportSummary[];
   columns: ColumnsType<IEmployeeReportSummary>;
   isReportLoading: boolean;
@@ -19,12 +21,14 @@ interface IProps {
   isDailyEmpty: boolean;
   dailyPagination: TablePaginationConfig;
   onSearch: (value: string) => void;
+  onTableChange: NonNullable<TableProps<object>['onChange']>;
 }
 
 export const RenderReportsBody: React.FC<IProps> = ({
   isDailyView,
   hasPeriod,
-  search,
+  department,
+  sorting,
   reports,
   columns,
   isReportLoading,
@@ -34,13 +38,14 @@ export const RenderReportsBody: React.FC<IProps> = ({
   isDailyLoading,
   isDailyEmpty,
   dailyPagination,
-  onSearch
+  onSearch,
+  onTableChange
 }) => {
   return (
     <div className="reports-widget__body flex! flex-col! gap-4!">
       <SearchInput
-        value={search}
-        placeholder={isDailyView ? 'Поиск по сотруднику' : 'Поиск по ФИО, должности или отделу'}
+        value={department}
+        placeholder="Отдел"
         onChange={onSearch}
         className="max-w-md!"
       />
@@ -60,6 +65,7 @@ export const RenderReportsBody: React.FC<IProps> = ({
             rowKey="employeeId"
             loading={isReportLoading}
             pagination={reportPagination}
+            onChange={onTableChange}
             scroll={{ x: 700 }}
           />
         </If>
@@ -76,7 +82,13 @@ export const RenderReportsBody: React.FC<IProps> = ({
         </If>
 
         <If condition={isDailyView && hasPeriod && !isDailyEmpty}>
-          <ReportDailyTable rows={dailyRows} isLoading={isDailyLoading} pagination={dailyPagination} />
+          <ReportDailyTable
+            rows={dailyRows}
+            isLoading={isDailyLoading}
+            pagination={dailyPagination}
+            sorting={sorting}
+            onTableChange={onTableChange}
+          />
         </If>
       </div>
     </div>

@@ -1,16 +1,18 @@
 import { Badge, Progress, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { IEmployeeReportSummary } from '@/entities/report';
-import { formatDurationHuman } from '@/shared/lib';
+import { formatDurationHuman, ISortState, sortableColumn } from '@/shared/lib';
 import { If } from '@/shared/ui';
 
 export const createReportColumns = (
-  maxDuration: number
+  maxDuration: number,
+  sorting: ISortState
 ): ColumnsType<IEmployeeReportSummary> => [
   {
     title: 'Сотрудник',
     dataIndex: 'employeeName',
     key: 'employeeName',
+    ...sortableColumn(sorting, 'employeeName'),
     render: (name: string, record: IEmployeeReportSummary) => (
       <div>
         <div className="flex! items-center! gap-2!">
@@ -37,6 +39,7 @@ export const createReportColumns = (
     title: 'Общее рабочее время',
     dataIndex: 'totalDurationSeconds',
     key: 'totalDurationSeconds',
+    ...sortableColumn(sorting, 'totalDurationSeconds'),
     render: (seconds: number) => (
       <span className="font-mono! font-bold! text-sky-700! text-sm!">
         {formatDurationHuman(seconds)}
@@ -62,6 +65,7 @@ export const createReportColumns = (
     title: 'Задач выполнено',
     dataIndex: 'completedTasksCount',
     key: 'completedTasksCount',
+    ...sortableColumn(sorting, 'completedTasksCount'),
     align: 'center',
     render: (count: number) => (
       <Tag color="cyan" className="font-semibold! text-xs!">
