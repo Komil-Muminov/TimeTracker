@@ -46,3 +46,51 @@ pub fn map_write_error(err: sqlx::Error) -> AppError {
         false => app_error,
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn changes(start: Option<DateTime<Utc>>, end: Option<DateTime<Utc>>) -> TimeEntryChanges {
+        TimeEntryChanges { task_description: "Задача".to_owned(), start_time: start, end_time: end }
+    }
+
+    #[test]
+    fn valid_past_period_is_accepted() {
+        let now = Utc::now();
+        assert!(ensure_valid_period(now - Duration::hours(2), now - Duration::hours(1)).is_ok());
+        assert!(ensure_valid_period(now - Duration::hours(24), now).is_ok());
+    }
+
+    #[test]
+    fn small_clock_skew_is_tolerated() {
+        let now = Utc::now();
+        assert!(ensure_valid_period(now - Duration::hours(1), now + Duration::seconds(30)).is_ok());
+    }
+
+    #[test]
+    fn invalid_periods_are_rejected() {
+        let now = Utc::now();
+        assert!(ensure_valid_period(now, now).is_err());
+        assert!(ensure_valid_period(now - Duration::hours(1), now - Duration::hours(2)).is_err());
+        assert!(ensure_valid_period(now - Duration::hours(1), now + Duration::minutes(5)).is_err());
+        assert!(ensure_valid_period(now - Duration::hours(25), now).is_err());
+    }
+
+    #[test]
+    fn running_entry_accepts_only_task_change() {
+        let now = Utc::now();
+        assert!(ensure_time_changes_allowed(TimeEntryStatus::Running, &changes(None, None)).is_ok());
+        assert!(ensure_time_changes_allowed(TimeEntryStatus::Running, &changes(Some(now), None)).is_err());
+    }
+
+    #[test]
+    fn completed_entry_requires_both_bounds() {
+        let now = Utc::now();
+        let start = now - Duration::hours(2);
+        let status = TimeEntryStatus::Completed;
+        assert!(ensure_time_changes_allowed(status, &changes(Some(start), Some(now))).is_ok());
+        assert!(ensure_time_changes_allowed(status, &changes(Some(start), None)).is_err());
+        assert!(ensure_time_changes_allowed(status, &changes(None, None)).is_err());
+    }
+}

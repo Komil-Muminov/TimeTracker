@@ -1,10 +1,3 @@
-mod app;
-mod config;
-mod error;
-mod modules;
-mod shared;
-mod state;
-
 use std::error::Error;
 use std::net::SocketAddr;
 use std::process::ExitCode;
@@ -13,11 +6,12 @@ use std::sync::Arc;
 use tokio::net::TcpListener;
 use tracing_subscriber::EnvFilter;
 
-use crate::config::AppConfig;
-use crate::modules::{auth, time_entries};
-use crate::shared::auth::AuthSettings;
-use crate::shared::{db, seed};
-use crate::state::AppState;
+use timetracker_server::config::{self, AppConfig};
+use timetracker_server::modules::{auth, time_entries};
+use timetracker_server::shared::auth::AuthSettings;
+use timetracker_server::shared::{db, seed};
+use timetracker_server::state::AppState;
+use timetracker_server::app;
 
 const DEFAULT_LOG_FILTER: &str = "info,tower_http=info,sqlx=warn";
 

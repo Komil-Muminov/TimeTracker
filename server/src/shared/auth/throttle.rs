@@ -82,3 +82,45 @@ fn login_key(ip: IpAddr, login: &str) -> String {
 fn ip_key(ip: IpAddr) -> String {
     ip.to_string()
 }
+
+#[cfg(test)]
+mod tests {
+    use std::net::Ipv4Addr;
+
+    use super::*;
+
+    const IP: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 1));
+    const OTHER_IP: IpAddr = IpAddr::V4(Ipv4Addr::new(10, 0, 0, 2));
+
+    #[test]
+    fn login_is_blocked_after_limit_case_insensitive() {
+        let throttle = LoginThrottle::default();
+        for _ in 0..MAX_FAILURES_PER_LOGIN {
+            assert!(throttle.ensure_allowed(IP, "Admin").is_ok());
+            throttle.register_failure(IP, "admin");
+        }
+        assert!(throttle.ensure_allowed(IP, "ADMIN").is_err());
+        assert!(throttle.ensure_allowed(OTHER_IP, "admin").is_ok());
+        assert!(throttle.ensure_allowed(IP, "someone").is_ok());
+    }
+
+    #[test]
+    fn ip_is_blocked_after_many_logins() {
+        let throttle = LoginThrottle::default();
+        for attempt in 0..MAX_FAILURES_PER_IP {
+            throttle.register_failure(IP, &format!("user{attempt}"));
+        }
+        assert!(throttle.ensure_allowed(IP, "fresh-login").is_err());
+    }
+
+    #[test]
+    fn successful_login_resets_counter() {
+        let throttle = LoginThrottle::default();
+        for _ in 0..MAX_FAILURES_PER_LOGIN - 1 {
+            throttle.register_failure(IP, "admin");
+        }
+        throttle.reset(IP, "admin");
+        throttle.register_failure(IP, "admin");
+        assert!(throttle.ensure_allowed(IP, "admin").is_ok());
+    }
+}

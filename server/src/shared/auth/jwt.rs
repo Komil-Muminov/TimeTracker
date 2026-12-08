@@ -56,3 +56,37 @@ impl JwtKeys {
             .map(|data| (data.claims.sub, data.claims.ver))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SECRET: &str = "unit-test-secret-unit-test-secret-1";
+
+    fn keys(secret: &str) -> JwtKeys {
+        JwtKeys::new(secret, 1).unwrap_or_else(|err| panic!("ключи JWT: {err}"))
+    }
+
+    #[test]
+    fn issued_token_is_verified() {
+        let keys = keys(SECRET);
+        let user_id = Uuid::new_v4();
+        let token = keys.issue(user_id, 3).unwrap_or_default();
+        assert_eq!(keys.verify(&token), Some((user_id, 3)));
+    }
+
+    #[test]
+    fn token_with_foreign_secret_is_rejected() {
+        let token = keys("another-secret-another-secret-12345").issue(Uuid::new_v4(), 0).unwrap_or_default();
+        assert_eq!(keys(SECRET).verify(&token), None);
+        assert_eq!(keys(SECRET).verify("garbage"), None);
+    }
+
+    #[test]
+    fn expired_token_is_rejected() {
+        let keys = keys(SECRET);
+        let claims = Claims { sub: Uuid::new_v4(), ver: 0, iat: 0, exp: Utc::now().timestamp() - 10 };
+        let token = encode(&Header::new(ALGORITHM), &claims, &keys.encoding).unwrap_or_default();
+        assert_eq!(keys.verify(&token), None);
+    }
+}
